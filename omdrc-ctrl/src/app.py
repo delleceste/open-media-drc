@@ -1046,15 +1046,36 @@ def _unit_active(unit: str) -> bool:
     return False
 
 
+# Process-table snapshots, kept for _PROCESS_SNAPSHOT_TTL seconds.  The
+# status endpoints ask about brutefir, virtual_oss, the CD bridge and the
+# renderers on every request, and an open page polls them once a second.
+# Each answer is a `ps` or `pgrep`, and forking this multi-GB server that
+# often was most of its idle CPU.  Code that starts or stops a process
+# calls _forget_process_snapshots() so its next check is live.
+_PROCESS_SNAPSHOT_TTL = 1.0
+_PGREP_CACHE: dict[str, tuple[float, bool]] = {}
+_PS_ARGS_CACHE: list = [0.0, None]       # [when, lines]
+
+
+def _forget_process_snapshots() -> None:
+    _PGREP_CACHE.clear()
+    _PS_ARGS_CACHE[:] = [0.0, None]
+
+
 def _process_running(process: str) -> bool:
+    cached = _PGREP_CACHE.get(process)
+    if cached and time.monotonic() - cached[0] < _PROCESS_SNAPSHOT_TTL:
+        return cached[1]
     try:
         r = subprocess.run(
             ["pgrep", "-x", process],
             timeout=3, capture_output=True,
         )
-        return r.returncode == 0
+        running = r.returncode == 0
     except Exception:
         return False
+    _PGREP_CACHE[process] = (time.monotonic(), running)
+    return running
 
 
 def _process_name(command: str) -> str:
@@ -3085,13 +3106,20 @@ _SPECTRUM = SpectrumAnalyzer()
 
 
 def _ps_arg_lines() -> list[str]:
+    """Every process's command line, from a snapshot at most
+    _PROCESS_SNAPSHOT_TTL old (see _process_running)."""
+    at, lines = _PS_ARGS_CACHE
+    if lines is not None and time.monotonic() - at < _PROCESS_SNAPSHOT_TTL:
+        return list(lines)
     for cmd in (["ps", "axo", "args"], ["ps", "ax", "-o", "args="]):
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
         if r.returncode == 0:
-            return [
+            lines = [
                 line.strip() for line in r.stdout.splitlines()
                 if line.strip() and line.strip().lower() != "args"
             ]
+            _PS_ARGS_CACHE[:] = [time.monotonic(), lines]
+            return list(lines)
     return []
 
 
@@ -6385,6 +6413,7 @@ def _service_running(name: str) -> bool:
 def _service_running_now(name: str) -> bool:
     """_service_running, checked afresh rather than remembered."""
     _SERVICE_RUNNING_CACHE.pop(name, None)
+    _forget_process_snapshots()
     return _service_running(name)
 
 
@@ -6450,12 +6479,14 @@ def _service_action(name: str, action: str):
     else:
         cmd = ["sudo", "service", name, action]
     _SERVICE_RUNNING_CACHE.pop(name, None)
+    _forget_process_snapshots()
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=30,
                               env=_env())
     finally:
         # A check that ran while the action did may already be out of date.
         _SERVICE_RUNNING_CACHE.pop(name, None)
+        _forget_process_snapshots()
 
 
 def _resolve_mpd_port() -> str | None:
@@ -7496,9 +7527,11 @@ def cdin_control():
 
     want = (action == "start")
     deadline = time.monotonic() + CDIN_SETTLE_SECONDS
+    _forget_process_snapshots()
     running = _process_running(CDIN_PROCESS)
     while running != want and time.monotonic() < deadline:
         time.sleep(0.25)
+        _forget_process_snapshots()
         running = _process_running(CDIN_PROCESS)
 
     status = _cdin_status()
