@@ -6357,7 +6357,38 @@ def drdb_album(album_id):
         return jsonify({"ok": False, "error": str(error)}), 502
 
 
+# name -> (when checked, running).  See _service_running.
+_SERVICE_RUNNING_CACHE: dict[str, tuple[float, bool]] = {}
+_SERVICE_RUNNING_TTL = 2.0
+
+
 def _service_running(name: str) -> bool:
+    """True if renderer service `name` is currently running.
+
+    Remembered for _SERVICE_RUNNING_TTL seconds.  On FreeBSD one check forks
+    `service onestatus` (about ten processes through the rc framework) and
+    often `ps` as well, and the status endpoints ask on every request: the
+    TUI every 3 s, a waiting /now every second, each one about both
+    renderers.  That kept the server at about a quarter of a core with
+    nothing playing.  _service_action forgets the service it acts on, so a
+    check after a start or stop is always live; _service_running_now is one
+    for callers that watch a service come up."""
+    now = time.monotonic()
+    cached = _SERVICE_RUNNING_CACHE.get(name)
+    if cached and now - cached[0] < _SERVICE_RUNNING_TTL:
+        return cached[1]
+    running = _service_running_uncached(name)
+    _SERVICE_RUNNING_CACHE[name] = (time.monotonic(), running)
+    return running
+
+
+def _service_running_now(name: str) -> bool:
+    """_service_running, checked afresh rather than remembered."""
+    _SERVICE_RUNNING_CACHE.pop(name, None)
+    return _service_running(name)
+
+
+def _service_running_uncached(name: str) -> bool:
     """True if renderer service `name` is currently running.  Linux: systemd
     --user is-active.  FreeBSD: rc `onestatus` (works whether or not the service
     is enabled in rc.conf), falling back to a process check.
@@ -6418,8 +6449,13 @@ def _service_action(name: str, action: str):
         cmd = ["sudo", "systemctl", verb, name]
     else:
         cmd = ["sudo", "service", name, action]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=30,
-                          env=_env())
+    _SERVICE_RUNNING_CACHE.pop(name, None)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30,
+                              env=_env())
+    finally:
+        # A check that ran while the action did may already be out of date.
+        _SERVICE_RUNNING_CACHE.pop(name, None)
 
 
 def _resolve_mpd_port() -> str | None:
@@ -6575,14 +6611,14 @@ def _await_service(name: str, timeout: float, settle: float = 0.0) -> bool:
     False if it never turns up within `timeout`, or if it turns up and falls
     over again while settling."""
     deadline = time.monotonic() + timeout
-    while not _service_running(name):
+    while not _service_running_now(name):
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.25)
     settled_at = time.monotonic() + settle
     while time.monotonic() < settled_at:
         time.sleep(0.25)
-        if not _service_running(name):
+        if not _service_running_now(name):
             return False
     return True
 
