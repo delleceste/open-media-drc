@@ -9,6 +9,7 @@ import platform
 import pwd
 import queue
 import re
+import select
 import shutil
 import shlex
 import socket
@@ -2361,15 +2362,32 @@ class SpectrumAnalyzer:
             # the producer is not connected to this FIFO — and it is worth
             # saying so rather than showing an empty display for ever.
             no_writer_since = 0.0
+            # Set on every chunk queued, so the loop below can sleep until PCM
+            # arrives instead of polling an empty queue.
+            pcm_ready = threading.Event()
 
             def read_fifo() -> None:
                 nonlocal no_writer_since
                 while not reader_stop.is_set() and not self.stop_event.is_set():
+                    # Sleep in select() until the writer has something.  The old
+                    # 2-ms EAGAIN poll cost 500 wake-ups a second for as long as a
+                    # card was open, and a paused MPD keeps its write end open, so
+                    # that went on through every pause and stop.  The read is
+                    # still tried after a timeout: its EAGAIN is what says a
+                    # silent writer is attached.
+                    try:
+                        readable, _, _ = select.select([fd], [], [], 0.25)
+                    except (OSError, ValueError) as exc:
+                        reader_errors.append(exc if isinstance(exc, OSError)
+                                             else OSError(str(exc)))
+                        return
                     try:
                         data = os.read(fd, chunk_bytes)
                     except BlockingIOError:
                         no_writer_since = 0.0
-                        reader_stop.wait(0.002)
+                        if readable:
+                            # readable yet nothing to read: never spin on it
+                            reader_stop.wait(0.01)
                         continue
                     except OSError as exc:
                         reader_errors.append(exc)
@@ -2395,6 +2413,7 @@ class SpectrumAnalyzer:
                             pcm_queue.put_nowait(data)
                         except queue.Full:
                             pass
+                    pcm_ready.set()
 
             reader_thread = threading.Thread(
                 target=read_fifo, name="spectrum-fifo-reader", daemon=True)
@@ -2682,6 +2701,9 @@ class SpectrumAnalyzer:
                 # Transfer everything the dedicated reader has drained before
                 # computing the next display frame.
                 read_any = False
+                # Cleared before draining: a chunk queued after the drain sets
+                # it again, so the wait below can never sleep through one.
+                pcm_ready.clear()
                 if reader_errors:
                     terminal_error = True
                     retryable = True
@@ -2760,7 +2782,14 @@ class SpectrumAnalyzer:
                     if len(buf) > max_keep:
                         del buf[:len(buf) - max_keep]
                 if not read_any:
-                    time.sleep(0.03 if dr_only else 0.01)
+                    # Wake on the next chunk.  While audio flows the cap keeps
+                    # the 25-Hz display cadence.  Once the silence frame is out
+                    # (or before any PCM at all) there is nothing to draw, and
+                    # a 100-Hz loop through a pause or stop only burned CPU:
+                    # check the source, MPD and faults four times a second.
+                    quiet = (not last_data_at or time.monotonic() - last_data_at
+                             > max(silence_timeout, base_delay_s) + 2 * interval)
+                    pcm_ready.wait(0.25 if quiet else 0.03 if dr_only else 0.01)
 
                 now = time.monotonic()
                 if dr_on and now >= next_dr_song_check:
