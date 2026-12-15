@@ -1,5 +1,9 @@
 # Bass-depth follow-up audit, 2026-10-15
 
+> Historical run. For the October loader and runner versions use commit
+> `e52a507`. The [December audit](BASS-POSITION.md) fixes Bruckner coverage
+> and tests seating separately. The October tables remain unchanged.
+
 Audited commit: `b52ddd3762791da9ea066807d0bb10822b69298f`
 (detector 1.6, renderer 2).
 

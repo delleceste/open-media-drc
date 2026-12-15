@@ -8,6 +8,7 @@ scale from these cues in the tested conditions.
 
 | Part | Code | Section |
 |---|---|---|
+| Offline stereo and synchronized-reference diagnostics | `tools/bass_position.py` | [Position audit](BASS-POSITION.md) |
 | Detector | `tools/bass_depth.py` | [1](#1-the-detector-toolsbass_depthpy) |
 | Live sessions on the box | `omdrc-ctrl/src/bass_live.py` | [2](#2-live-sessions-omdrc-ctrlsrcbass_livepy) |
 | Calibration from taps | `tools/bass_depth_calibrate.py` | [3](#3-calibration-from-taps-toolsbass_depth_calibratepy) |
@@ -96,7 +97,9 @@ Over the frames of a context or passage:
   cancellation. The assumed positive relationship with distance did not
   hold consistently in corrected validation.
 - **balance_db** / **balance_fund_db**: R−L level on the comb harmonics /
-  on the fundamental, equal-weight frames. Position, not depth. Level
+  on the fundamental. Both use the same frame normalization based on
+  80–700 Hz power. A frame with a strong fundamental relative to that
+  band can still dominate the pooled fundamental ratio. Level
   ratios do not have the same finite-sample bias as coherence. Below C2,
   cello fundamentals are excluded, but other low instruments and noise can
   still contribute. Harmonics can mix in the cellos. Neither measure alone
@@ -225,6 +228,8 @@ repository).
 Each part is one recorded performance, captured by several microphones;
 the frontal one (mic 6) is used. File names are parsed by the longest known
 part name (`parse_name`: "vla" is the viola, not "vl" + divisi "a").
+Player numbers may be followed by one letter from `a` through `h`.
+The October validation used the earlier `a`/`b` parser.
 
 The default `--section-mode recorded` uses each supplied part once. It does
 not invent independent players from copies. `--section-mode copies` retains

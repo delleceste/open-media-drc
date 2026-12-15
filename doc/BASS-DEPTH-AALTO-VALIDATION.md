@@ -1,5 +1,9 @@
 # Corrected Aalto validation — 2026-10-15
 
+> Historical run. For the October loader and runner versions use commit
+> `e52a507`. The [December audit](BASS-POSITION.md) fixes Bruckner coverage
+> and tests seating separately. The October tables remain unchanged.
+
 Detector 1.6 and renderer 2, with unchanged detector defaults and score
 anchors. This report supersedes the causal interpretation of the historical
 renderer-1 experiment. Its obsolete tables have been removed from the current

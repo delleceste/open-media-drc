@@ -34,11 +34,11 @@ FRONT_MIC = "6"
 
 # "vl1", "vl2" first: violins I and II carry their number in the part name
 _PARTS = sorted(["vl1", "vl2", *PART_SECTION], key=len, reverse=True)
-_REST = re.compile(r"^\d*[ab]?$")       # player number and divisi letter
+_REST = re.compile(r"^\d*[a-h]?$")       # player number and divisi letter
 
 
 def parse_name(filename: str) -> tuple[str, str] | None:
-    """(section, mic) of `<piece>_<part><n><a|b>_<mic>.mp3`, or None.  The
+    """(section, mic) of `<piece>_<part><n><a–h>_<mic>.mp3`, or None.  The
     part is the longest known name the token starts with, so "vla" (viola)
     is not "vl" + divisi "a", nor "kb" "k" + "b"."""
     stem, ext = os.path.splitext(filename)

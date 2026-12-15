@@ -26,6 +26,15 @@ validation. Git history preserves the development record. The current
 [implementation audit](BASS-DEPTH-AUDIT-FIXES.md), and
 [remaining estimator limitations](BASS-DEPTH-FOLLOWUP-AUDIT.md) provide details.
 
+## Double-bass position
+
+The [December position audit](BASS-POSITION.md) separates left/right
+movement, propagation distance and perceived depth. For a stereo passage,
+run `python3 tools/bass_position.py passage.flac`. Inspect the fundamental
+R−L level alongside the harmonic balance. Both can follow other players.
+Only the optional synchronized dry-reference experiment reports path length.
+These offline measurements leave the live detector and its score unchanged.
+
 ## How to run
 
 ```sh
@@ -152,9 +161,9 @@ performance fixed and deliberately change one acoustic condition. Each part
 is convolved with simulated source-to-microphone impulse responses, then
 summed into a stereo scene. Independent random streams preserve unrelated
 players and main responses in paired comparisons. Recorded parts are used
-once each, rather than copied into an artificial large section. The existing
-loader omits nine Bruckner string files with unsupported filename suffixes;
-the report lists this coverage limitation and the exact source counts.
+once each, rather than copied into an artificial large section. The October
+run omitted nine Bruckner strings. The December loader accepts suffixes
+through `h` and the position audit includes all 46 frontal Bruckner files.
 
 The corrected experiment asks separate questions:
 

@@ -1,0 +1,828 @@
+{
+  "all": {
+    "groups": 27,
+    "absent_with_cues": 25,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 36,
+      "available": 24,
+      "correct": 24
+    },
+    "reference": {
+      "available": 140,
+      "total": 189,
+      "within_10cm": 140,
+      "max_error_m": 0.01012500000000216
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 27,
+          "right_above_left": 14,
+          "ordered": 5,
+          "correct_both_sides": 1
+        },
+        "balance_fund_db": {
+          "complete": 27,
+          "right_above_left": 24,
+          "ordered": 21,
+          "correct_both_sides": 17
+        },
+        "median_fund_db": {
+          "complete": 27,
+          "right_above_left": 25,
+          "ordered": 19,
+          "correct_both_sides": 17
+        },
+        "odd_db": {
+          "complete": 27,
+          "right_above_left": 24,
+          "ordered": 16,
+          "correct_both_sides": 9
+        },
+        "fund_phase_rad": {
+          "complete": 27,
+          "right_above_left": 13,
+          "ordered": 10,
+          "correct_both_sides": 7
+        },
+        "lag_ms": {
+          "complete": 27,
+          "right_above_left": 9,
+          "ordered": 1,
+          "correct_both_sides": 1
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 27,
+          "varying": 27,
+          "mean_rho": 0.022222222222222227,
+          "ordered": 2
+        },
+        "mean_path_m": {
+          "complete": 15,
+          "varying": 15,
+          "mean_rho": 1.0,
+          "ordered": 15
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 27,
+          "right_above_left": 19,
+          "ordered": 14,
+          "correct_both_sides": 12
+        },
+        "balance_fund_db": {
+          "complete": 27,
+          "right_above_left": 25,
+          "ordered": 17,
+          "correct_both_sides": 12
+        },
+        "median_fund_db": {
+          "complete": 27,
+          "right_above_left": 25,
+          "ordered": 23,
+          "correct_both_sides": 23
+        },
+        "odd_db": {
+          "complete": 27,
+          "right_above_left": 23,
+          "ordered": 22,
+          "correct_both_sides": 21
+        },
+        "fund_phase_rad": {
+          "complete": 27,
+          "right_above_left": 13,
+          "ordered": 9,
+          "correct_both_sides": 10
+        },
+        "lag_ms": {
+          "complete": 27,
+          "right_above_left": 19,
+          "ordered": 17,
+          "correct_both_sides": 16
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 27,
+          "varying": 27,
+          "mean_rho": -0.34074074074074073,
+          "ordered": 1
+        }
+      }
+    }
+  },
+  "beethoven": {
+    "groups": 9,
+    "absent_with_cues": 9,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 12,
+      "available": 11,
+      "correct": 11
+    },
+    "reference": {
+      "available": 61,
+      "total": 63,
+      "within_10cm": 61,
+      "max_error_m": 0.01012500000000216
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 1,
+          "correct_both_sides": 0
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 7,
+          "correct_both_sides": 7
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 8,
+          "correct_both_sides": 7
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 7,
+          "correct_both_sides": 1
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 5,
+          "correct_both_sides": 4
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 4,
+          "ordered": 0,
+          "correct_both_sides": 0
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.11111111111111109,
+          "ordered": 1
+        },
+        "mean_path_m": {
+          "complete": 8,
+          "varying": 8,
+          "mean_rho": 1.0,
+          "ordered": 8
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 6,
+          "ordered": 6,
+          "correct_both_sides": 4
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 2,
+          "correct_both_sides": 2
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 8,
+          "correct_both_sides": 7
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 6,
+          "correct_both_sides": 6
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 3,
+          "correct_both_sides": 4
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 6,
+          "correct_both_sides": 6
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.6888888888888889,
+          "ordered": 1
+        }
+      }
+    }
+  },
+  "bruckner": {
+    "groups": 9,
+    "absent_with_cues": 7,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 12,
+      "available": 12,
+      "correct": 12
+    },
+    "reference": {
+      "available": 60,
+      "total": 63,
+      "within_10cm": 60,
+      "max_error_m": 0.009550282283008471
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 2,
+          "correct_both_sides": 1
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 5,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 5,
+          "correct_both_sides": 5
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 5,
+          "correct_both_sides": 5
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 2,
+          "correct_both_sides": 2
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 1,
+          "correct_both_sides": 1
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.06666666666666668,
+          "ordered": 1
+        },
+        "mean_path_m": {
+          "complete": 7,
+          "varying": 7,
+          "mean_rho": 1.0,
+          "ordered": 7
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 4,
+          "correct_both_sides": 6
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 7,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 8,
+          "ordered": 6,
+          "correct_both_sides": 7
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 7,
+          "correct_both_sides": 7
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 3,
+          "correct_both_sides": 3
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 6,
+          "correct_both_sides": 5
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.13333333333333333,
+          "ordered": 0
+        }
+      }
+    }
+  },
+  "mahler": {
+    "groups": 9,
+    "absent_with_cues": 9,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 12,
+      "available": 1,
+      "correct": 1
+    },
+    "reference": {
+      "available": 19,
+      "total": 63,
+      "within_10cm": 19,
+      "max_error_m": 0.008898878078751338
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 4,
+          "ordered": 2,
+          "correct_both_sides": 0
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 6,
+          "correct_both_sides": 5
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 4,
+          "correct_both_sides": 3
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 3,
+          "correct_both_sides": 1
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 0,
+          "correct_both_sides": 0
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": 0.2444444444444444,
+          "ordered": 0
+        },
+        "mean_path_m": {
+          "complete": 0,
+          "varying": 0,
+          "mean_rho": null,
+          "ordered": 0
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 6,
+          "ordered": 4,
+          "correct_both_sides": 2
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 8,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 8
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 3,
+          "correct_both_sides": 3
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 5,
+          "correct_both_sides": 5
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.20000000000000004,
+          "ordered": 0
+        }
+      }
+    }
+  },
+  "AB": {
+    "groups": 9,
+    "absent_with_cues": 9,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 18,
+      "available": 12,
+      "correct": 12
+    },
+    "reference": {
+      "available": 45,
+      "total": 63,
+      "within_10cm": 45,
+      "max_error_m": 0.009357468105624989
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 0,
+          "correct_both_sides": 0
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 6,
+          "ordered": 5,
+          "correct_both_sides": 3
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 4,
+          "correct_both_sides": 3
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 6,
+          "ordered": 3,
+          "correct_both_sides": 1
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 8,
+          "correct_both_sides": 6
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 1,
+          "correct_both_sides": 1
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.08888888888888888,
+          "ordered": 2
+        },
+        "mean_path_m": {
+          "complete": 4,
+          "varying": 4,
+          "mean_rho": 1.0,
+          "ordered": 4
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 1,
+          "ordered": 0,
+          "correct_both_sides": 0
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 3,
+          "correct_both_sides": 2
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 5,
+          "correct_both_sides": 5
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 4,
+          "correct_both_sides": 3
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.4222222222222222,
+          "ordered": 0
+        }
+      }
+    }
+  },
+  "ORTF": {
+    "groups": 9,
+    "absent_with_cues": 8,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 18,
+      "available": 12,
+      "correct": 12
+    },
+    "reference": {
+      "available": 46,
+      "total": 63,
+      "within_10cm": 46,
+      "max_error_m": 0.0092540737166793
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 5,
+          "ordered": 1,
+          "correct_both_sides": 1
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 8,
+          "correct_both_sides": 7
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 8,
+          "correct_both_sides": 7
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 3
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 1,
+          "correct_both_sides": 1
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 0,
+          "correct_both_sides": 0
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": 0.08888888888888888,
+          "ordered": 0
+        },
+        "mean_path_m": {
+          "complete": 5,
+          "varying": 5,
+          "mean_rho": 1.0,
+          "ordered": 5
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 6
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 0,
+          "correct_both_sides": 1
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 7,
+          "ordered": 7,
+          "correct_both_sides": 7
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.3111111111111111,
+          "ordered": 1
+        }
+      }
+    }
+  },
+  "XY": {
+    "groups": 9,
+    "absent_with_cues": 8,
+    "absent_with_path": 0,
+    "spaced_endpoints": {
+      "total": 0,
+      "available": 0,
+      "correct": 0
+    },
+    "reference": {
+      "available": 49,
+      "total": 63,
+      "within_10cm": 49,
+      "max_error_m": 0.01012500000000216
+    },
+    "mix": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 6,
+          "ordered": 4,
+          "correct_both_sides": 0
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 8,
+          "correct_both_sides": 7
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 7
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 6,
+          "correct_both_sides": 5
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 1,
+          "correct_both_sides": 0
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 0,
+          "ordered": 0,
+          "correct_both_sides": 0
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": 0.06666666666666668,
+          "ordered": 0
+        },
+        "mean_path_m": {
+          "complete": 6,
+          "varying": 6,
+          "mean_rho": 1.0,
+          "ordered": 6
+        }
+      }
+    },
+    "isolated": {
+      "lateral": {
+        "balance_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 6
+        },
+        "balance_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 7,
+          "correct_both_sides": 5
+        },
+        "median_fund_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "odd_db": {
+          "complete": 9,
+          "right_above_left": 9,
+          "ordered": 9,
+          "correct_both_sides": 9
+        },
+        "fund_phase_rad": {
+          "complete": 9,
+          "right_above_left": 2,
+          "ordered": 0,
+          "correct_both_sides": 0
+        },
+        "lag_ms": {
+          "complete": 9,
+          "right_above_left": 3,
+          "ordered": 1,
+          "correct_both_sides": 0
+        }
+      },
+      "radial": {
+        "concentration": {
+          "complete": 9,
+          "varying": 9,
+          "mean_rho": -0.28888888888888886,
+          "ordered": 0
+        }
+      }
+    }
+  }
+}
