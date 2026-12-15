@@ -34,6 +34,9 @@ run `python3 tools/bass_position.py passage.flac`. Inspect the fundamental
 R−L level alongside the harmonic balance. Both can follow other players.
 Only the optional synchronized dry-reference experiment reports path length.
 These offline measurements leave the live detector and its score unchanged.
+See the [practical re-evaluation](BASS-POSITION.md#practical-re-evaluation)
+for what can be assessed today and the [proposed listening experiment](BASS-POSITION.md#proposed-experiment-for-perceived-depth)
+for how to test relative depth within the orchestra.
 
 ## How to run
 

@@ -1,5 +1,27 @@
 # Where are the double basses? December 2026 re-audit
 
+## Practical re-evaluation
+
+**On a finished stereo release, we can investigate lateral placement today.
+We cannot reliably say how far behind the orchestra the basses sound.**
+Keep the 0–10 score experimental. Changing its thresholds would leave both
+the instrument identification errors and the inconsistent distance cues
+in place.
+
+For a passage where the score or listening confirms exposed double basses,
+use the [offline probe](#using-the-offline-probe). Start with
+`balance_fund_db`, the right-minus-left level at the estimated fundamental.
+In matched renders it followed a move from left to right in 24 of 27 groups.
+It gave the correct sign at **both** seats in only 17. This makes a comparison
+between mixes of the same take more informative than assigning a seat from
+one reading. A right-heavy bass line can sound either close or distant.
+
+The first development priority is **knowing when we are measuring double
+basses**. The probe still returned stereo cues in 25 of 27 mixes with every
+bass player removed. A cello doubling an octave above shares the even
+harmonics of the bass line. Looking at odd harmonics can help investigate
+that overlap, but the experiment did not demonstrate reliable separation.
+
 ## What the recording can tell us
 
 The [October result](BASS-DEPTH-AALTO-VALIDATION.md) still stands. I checked
@@ -140,11 +162,42 @@ arrivals and all 24 put the earlier arrival on the correct side. Coincident
 XY has no geometric time baseline. These figures do not predict accuracy
 with real spot recordings or processed masters.
 
-For ordinary releases, keep the old score experimental. The most useful
-next validation would pair independently identified bass excerpts with
-measured main and spot tracks, then collect blind near/far comparisons
-of mixes of the same take. Hold out entire performances and halls. A
-perceptual model needs those judgments even if geometric timing is exact.
+## Proposed experiment for perceived depth
+
+The listening question is **in which mix do the double basses sound farther
+behind the other strings?** Start with two mixes of the same passage. This
+keeps performance, register and articulation fixed. The following work is
+proposed and has not been validated.
+
+1. **Verify the instrument and note boundaries.** Use annotated excerpts
+   and separate parts to test exposed bass, cello alone, octave doubling
+   and full orchestra. Count missed notes, pitch errors and detections
+   when basses are silent. Compare the automatic selection with passages
+   chosen independently by a listener or from the score.
+2. **Measure individual attacks and decays.** Start with isolated pizzicato
+   notes that leave room for a decay before the next onset. Track how energy
+   on the note's partials rises and falls. Compare with similarly articulated
+   notes in another string section in the same recording. Test bowed notes
+   separately. The existing fixed-window pizzicato clarity cue already
+   [failed to order distance consistently](BASS-DEPTH-AALTO-VALIDATION.md#distance-results).
+   A musical decay includes the instrument's own sustain and cannot by
+   itself identify the hall's reverberation.
+3. **Test what changes the result.** With Aalto stems, vary bass position,
+   spot gain and delay, room decay and microphone array separately. Include
+   unchanged-position controls with different dynamics and octave doubling.
+   Check whether comparison with another section improves on the original
+   clarity cue or simply follows changes in the reference players.
+4. **Validate against listening.** Use measured main and spot tracks to make
+   level-matched pairs. Randomize playback order, hide detector results and
+   allow listeners to report no audible difference. Reserve entire performances
+   and halls for the final test. Report agreement with listeners alongside
+   coverage and false alarms. Check whether higher confidence actually
+   predicts better agreement before showing it in the live application.
+
+Until those checks succeed, return **insufficient evidence** when the source
+is ambiguous, attacks overlap or comparisons disagree. A synchronized dry
+track can support the separate propagation measurement above, but it cannot
+tell us which mix listeners perceive as deeper.
 
 ## Reproduction
 
