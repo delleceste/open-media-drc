@@ -79,6 +79,9 @@ PlasmoidItem {
     property bool stoppedSearchReady: false
     property bool autoOpenedSearch: false
     property string pollError: ""
+    // The box answered but MPD did not: omdrcctrl is up, the daemon is not.
+    property bool mpdDown: false
+    property string mpdStart: ""        // the box's command to start MPD
     readonly property bool playing: player.state === "play"
     // A disc on the CD / S-PDIF input plays past MPD, which says "stop" meanwhile.
     property bool cdinActive: false
@@ -145,6 +148,9 @@ PlasmoidItem {
     readonly property string coverUrl: !wantsCover || base === "" || !artPath ? "" : base + artPath
 
     readonly property string problem: host === "" ? i18n("Set the box's address in the widget's settings.")
+        : !reachable && mpdDown && mpdStart !== ""
+            ? i18n("MPD not running on %1 — start it with: %2", host, mpdStart)
+        : !reachable && mpdDown ? i18n("MPD not running on %1", host)
         : !reachable ? i18n("Cannot reach %1:%2 — %3", host, port, pollError)
         : levels.url !== "" && levels.error !== "" ? levels.error
         : drStream.url !== "" && drStream.error !== "" ? drStream.error
@@ -304,6 +310,7 @@ PlasmoidItem {
                 const was = reachable
                 reachable = true
                 pollError = ""
+                mpdDown = false
                 player = data
                 if (data.state === "stop" && !cdinActive && !stoppedSearchReady
                         && !stopSearchTimer.running) stopSearchTimer.start()
@@ -320,6 +327,10 @@ PlasmoidItem {
                 else pollCdin()
             } else {
                 reachable = false
+                // an older box sends no mpd_down, only MPD's refusal as text
+                mpdDown = status === 200 && !!data
+                    && (data.mpd_down === true || /refused/i.test(data.error || ""))
+                mpdStart = mpdDown && data.mpd_start ? data.mpd_start : ""
                 pollError = status === 0 ? i18n("no answer")
                           : data && data.error ? data.error : i18n("HTTP %1", status)
             }
@@ -554,6 +565,7 @@ PlasmoidItem {
 
     onBaseChanged: {
         reachable = false
+        mpdDown = false
         stopSearchTimer.stop()
         stoppedSearchReady = false
         compactSearchRequested = false

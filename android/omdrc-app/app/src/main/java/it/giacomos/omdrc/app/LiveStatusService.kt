@@ -453,6 +453,13 @@ class LiveStatusService : Service() {
                 icon = videoArt
                 artist = collapsed
             }
+            now != null && now.music.mpdDown -> {
+                // the box answers, MPD does not: say so, and how to start it
+                title = getString(R.string.mpd_not_running)
+                collapsed = now.music.mpdStart?.let { getString(R.string.mpd_start_with, it) } ?: ""
+                expanded = listOf(collapsed, drcLine(now.drc)).filter { it.isNotEmpty() }.joinToString("\n")
+                artist = collapsed
+            }
             now != null -> {
                 val music = now.music
                 val playing = music.state == "play" || music.state == "pause"

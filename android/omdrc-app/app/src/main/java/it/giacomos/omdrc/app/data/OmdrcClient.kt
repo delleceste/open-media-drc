@@ -72,6 +72,8 @@ object OmdrcClient {
                 sampleRate = music.rate,
                 bitDepth = music.bits,
                 brutefirRate = null,
+                running = !music.mpdDown,
+                startCommand = music.mpdStart,
             )
             val renderer = RendererStatus(
                 qobuzconnect2mpd = music.renderer.contains("qobuzconnect2mpd"),

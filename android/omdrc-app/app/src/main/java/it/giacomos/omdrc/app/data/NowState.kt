@@ -32,6 +32,10 @@ data class NowState(
         val drTrackExact: Boolean,
         val drAlbum: Int?,
         val drAlbumExact: Boolean,
+        /** The box answered but MPD did not: the daemon is not running, and
+         *  mpdStart is the box's own command to start it. */
+        val mpdDown: Boolean = false,
+        val mpdStart: String? = null,
     )
 
     data class Drc(
@@ -79,6 +83,8 @@ data class NowState(
                     drTrackExact = music.optJSONObject("dr")?.optBoolean("track_exact", false) == true,
                     drAlbum = music.optJSONObject("dr")?.optIntOrNull("album"),
                     drAlbumExact = music.optJSONObject("dr")?.optString("album_kind") == "exact",
+                    mpdDown = music.optBoolean("mpd_down", false),
+                    mpdStart = music.optStringOrNull("mpd_start"),
                 ),
                 drc = Drc(
                     running = drc.optBoolean("running", false),

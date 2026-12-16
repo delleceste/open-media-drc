@@ -414,6 +414,10 @@ CDIN_LOG_FILE = "/tmp/omdrc-cdin.log"
 # reporting that as "running" would be a green light over silence.
 CDIN_PROCESS = "alsaloop" if _IS_LINUX else "omdrc-cdin"
 CDIN_SERVICE = "omdrc-cdin" if _IS_LINUX else "omdrc_cdin"
+# MPD's service.  FreeBSD: ours, not the package's musicpd script, which
+# ignores our config (etc/rc.d/omdrc_musicpd.in).  kiosk.mpd_start_command
+# names the same service for a person to type.
+MPD_SERVICE = "mpd" if _IS_LINUX else "omdrc_musicpd"
 CDIN_INTERVAL = 5        # seconds between browser /cdin/status polls
 CDIN_MAX_EVENTS = 20     # past error/warn events the card keeps
 CDIN_SCAN_BYTES = 65_536 # tail of the log the card reads
@@ -1352,6 +1356,8 @@ def _mpd_now_playing_via_protocol(port: str | None) -> dict:
                         info["date"] = value
                     elif key == "label":
                         info["label"] = value
+    except ConnectionRefusedError:
+        info["mpd_down"] = True       # nothing on the port: MPD is not running
     except Exception:
         pass
     return info
@@ -5100,6 +5106,10 @@ def _now_state() -> dict:
             "duration": np.get("duration"),
             "dr": _now_dr(np),
         }
+        if np.get("mpd_down"):
+            import kiosk
+            music["mpd_down"] = True
+            music["mpd_start"] = kiosk.mpd_start_command()
         state = {"ok": True, "music": music, "drc": _now_drc(), "video": _now_video()}
         # The position moves every second, so it stays out of the token: a
         # phone extrapolates it, and gets it afresh with any other change.
@@ -6475,7 +6485,10 @@ def _service_action(name: str, action: str):
     already needs for `service <name> onestart|onestop`)."""
     if _IS_LINUX:
         verb = "start" if action == "onestart" else "stop"
-        cmd = ["sudo", "systemctl", verb, name]
+        # The sudoers grant (etc/sudoers.d/omdrcctrl-renderer.in) names the
+        # units as "<name>.service", and sudo matches arguments verbatim.
+        unit = name if "." in name else name + ".service"
+        cmd = ["sudo", "systemctl", verb, unit]
     else:
         cmd = ["sudo", "service", name, action]
     _SERVICE_RUNNING_CACHE.pop(name, None)
@@ -8999,14 +9012,14 @@ def mpd_restart():
     a wedge that leaves the process up but its accept() loop starved (see
     etc/sudoers.d/omdrcctrl-renderer.in) has no other recovery."""
     try:
-        _service_action("mpd", "onestop")
-        if _service_running("mpd"):
+        _service_action(MPD_SERVICE, "onestop")
+        if _service_running(MPD_SERVICE):
             return jsonify({"ok": False, "error": "could not stop mpd"})
-        r = _service_action("mpd", "onestart")
-        if r.returncode != 0 and not _service_running("mpd"):
+        r = _service_action(MPD_SERVICE, "onestart")
+        if r.returncode != 0 and not _service_running(MPD_SERVICE):
             return jsonify({"ok": False,
                             "error": f"starting mpd: {(r.stderr or r.stdout).strip()}"})
-        return jsonify({"ok": True, "running": _service_running("mpd")})
+        return jsonify({"ok": True, "running": _service_running(MPD_SERVICE)})
     except subprocess.TimeoutExpired:
         return jsonify({"ok": False, "error": "timeout"})
     except OSError as e:
@@ -9015,6 +9028,7 @@ def mpd_restart():
 
 @app.route("/mpd/info")
 def mpd_info():
+    import kiosk
     try:
         # pgrep -x is reliable on both Linux and FreeBSD; avoids ps flag
         # incompatibilities. musicpd is the FreeBSD port binary name.
@@ -9099,6 +9113,8 @@ def mpd_info():
             "brutefir_rate": bf_rate,
             "rate_status": rate_status,
             "path_status": path_status,
+            # how a person starts it: not just "musicpd start" on FreeBSD
+            "mpd_start": None if running else kiosk.mpd_start_command(),
         })
     except subprocess.TimeoutExpired:
         return jsonify({"ok": False, "error": "timeout"})

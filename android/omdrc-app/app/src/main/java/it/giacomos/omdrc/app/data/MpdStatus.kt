@@ -16,7 +16,13 @@ data class MpdStatus(
     val sampleRate: Int?,
     val bitDepth: Int?,
     val brutefirRate: Int?,
+    /** False when the box answered but MPD is not running; null if unknown. */
+    val running: Boolean? = null,
+    /** The box's own command to start MPD, sent while it is not running. */
+    val startCommand: String? = null,
 ) {
+    val down: Boolean get() = running == false
+
     /** MPD falls back to printing the raw stream URI as its "current song"
      *  line when it has no tag metadata for the stream - seen with
      *  qobuzconnect2mpd's local proxy (http://127.0.0.1:<port>/qobuz-direct/
@@ -35,6 +41,8 @@ data class MpdStatus(
             sampleRate = json.optIntOrNull("sample_rate"),
             bitDepth = json.optIntOrNull("bit_depth"),
             brutefirRate = json.optIntOrNull("brutefir_rate"),
+            running = if (json.has("running")) json.optBoolean("running") else null,
+            startCommand = json.optStringOrNull("mpd_start"),
         )
     }
 }

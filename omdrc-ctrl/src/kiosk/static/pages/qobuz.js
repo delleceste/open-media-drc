@@ -3038,7 +3038,8 @@ P.listeningTrack = () => {
 P.refreshPlayer = async () => {
     const d = await K.api('/k/api/player', { timeout: 6000 });
     P.now = d.ok ? d : null;
-    P.playerError = d.ok ? '' : (d.error || 'MPD unavailable');
+    P.playerError = d.ok ? '' : d.mpd_start ? `${d.error} — start it with: ${d.mpd_start}`
+        : (d.error || 'MPD unavailable');
     if (!P.stepSeekSending || !d.ok || !P.seekTaps || d.songid !== P.seekTaps.songid)
         P.base = d.ok ? { elapsed: d.elapsed, duration: d.duration, at: performance.now(), playing: d.state === 'play' } : null;
     const m = d.ok ? d.file.match(PLUGIN_TRACK) : null;

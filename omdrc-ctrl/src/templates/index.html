@@ -4393,6 +4393,7 @@ async function fetchMpdInfo() {
                              verdict.kind === 'mismatch' ? 'var(--red)' : 'var(--muted)';
         let html =
             monRow('Daemon', d.running ? 'running' : 'not running', d.running ? 'var(--green)' : 'var(--red)') +
+            (!d.running && d.mpd_start ? monRow('Start with', d.mpd_start, 'var(--yellow)') : '') +
             monRow('Client', d.client, 'var(--muted)') +
             monRow('State', d.state || 'unknown',
                    d.state === 'playing' ? 'var(--green)' :

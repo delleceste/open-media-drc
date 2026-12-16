@@ -208,7 +208,7 @@ def player():
             st = mpd.cmd("status")
             song = mpd.cmd("currentsong")
     except Exception as error:
-        return jsonify({"ok": False, "error": str(error)})
+        return jsonify(_mpd_error(error))
     return jsonify({
         "ok": True,
         "state": st.get("state", "stop"),
@@ -296,13 +296,41 @@ def clicks_wav():
                     headers={"Cache-Control": "no-store"})
 
 
+class MpdDown(ConnectionRefusedError):
+    """Nothing listens on MPD's port: the daemon is not running.  omdrcctrl
+    itself answers, so the clients say "MPD not running", not "box unreachable"."""
+
+    def __str__(self):
+        return "MPD not running"
+
+
+def mpd_start_command() -> str:
+    """What starts MPD on this box, for a person to type.  On FreeBSD it is not
+    the package's musicpd script (that one ignores our config) but ours."""
+    if platform.system() == "Linux":
+        return "sudo systemctl start mpd"
+    return "sudo service omdrc_musicpd start"
+
+
+def _mpd_error(error: Exception) -> dict:
+    """The JSON body of a failed MPD call; mpd_down marks a stopped daemon,
+    and mpd_start says how to start it."""
+    if isinstance(error, MpdDown):
+        return {"ok": False, "error": str(error), "mpd_down": True,
+                "mpd_start": mpd_start_command()}
+    return {"ok": False, "error": str(error)}
+
+
 class _Mpd:
     """Minimal MPD protocol client (one connection per use)."""
 
     def __init__(self):
         import socket
         port = int(_mpd_port() or 6600)
-        self.sock = socket.create_connection(("localhost", port), timeout=5)
+        try:
+            self.sock = socket.create_connection(("localhost", port), timeout=5)
+        except ConnectionRefusedError as error:
+            raise MpdDown(*error.args) from error
         self.f = self.sock.makefile("r", encoding="utf-8", errors="replace")
         if not self.f.readline().startswith("OK MPD"):
             raise RuntimeError("not an MPD server")
@@ -363,7 +391,7 @@ def queue():
             st = mpd.cmd("status")
             songs = _queue_entries(mpd.lines(f"playlistinfo 0:{QUEUE_LIMIT}"))
     except Exception as error:
-        return jsonify({"ok": False, "error": str(error)})
+        return jsonify(_mpd_error(error))
     return jsonify({
         "ok": True,
         "version": st.get("playlist", ""),

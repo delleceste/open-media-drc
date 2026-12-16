@@ -22,6 +22,8 @@
     <string name="status_unreachable">Unreachable</string>
     <string name="status_unconfigured">Tap to set up</string>
     <string name="mpd_unknown">—</string>
+    <string name="mpd_not_running">MPD not running</string>
+    <string name="mpd_start_with">Start it with: %1$s</string>
     <string name="drc_badge">DRC</string>
     <string name="media_prev">Previous</string>
     <string name="media_play_pause">Play or pause</string>

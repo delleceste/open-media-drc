@@ -109,9 +109,9 @@ P.closeSide = () => {
 // ── track ────────────────────────────────────────────────────────────────────
 P.pollTrack = async () => {
     const t = await K.fetchTrack();
-    P.title.textContent = t.ok ? (t.title || '—') : 'Nothing playing';
+    P.title.textContent = t.ok ? (t.title || '—') : t.mpdDown ? 'MPD not running' : 'Nothing playing';
     P.title.classList.toggle('idle', !t.ok);
-    P.artist.textContent = t.artist || '';
+    P.artist.textContent = t.mpdStart ? `Start it with: ${t.mpdStart}` : t.artist || '';
     P.album.textContent = t.album || '';
     P.edition.textContent = t.edition || '';
     P.fmt.textContent = t.format || '';

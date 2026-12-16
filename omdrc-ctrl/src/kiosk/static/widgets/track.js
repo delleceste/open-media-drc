@@ -46,7 +46,10 @@ K.fetchTrack = async () => {
             edition: '', format: rate, state, elapsed: NaN, duration: NaN, art: '', activity: [], phase: '',
         };
     }
-    return { ok: false, from: '', artist: '', title: '', album: '', edition: '', format: '', state: 'stop', elapsed: NaN, duration: NaN, art: '', activity: [], phase: '' };
+    // omdrcctrl answered but MPD is not running: say so, and how to start it
+    const mpdDown = !!(m && m.ok && m.running === false);
+    return { ok: false, from: '', artist: '', title: '', album: '', edition: '', format: '', state: 'stop', elapsed: NaN, duration: NaN, art: '', activity: [], phase: '',
+        mpdDown, mpdStart: mpdDown ? m.mpd_start || '' : '' };
 };
 
 // Colour a "24 bit / 96 kHz / stereo" line the way the desktop panel does.

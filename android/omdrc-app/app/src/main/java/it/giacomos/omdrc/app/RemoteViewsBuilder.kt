@@ -190,14 +190,27 @@ object RemoteViewsBuilder {
         val title = TrackTitle.titleAndAlbum(
             renderer?.nowPlaying ?: cached?.displaySong, cached?.title, null,
         )
+        // The box answers but MPD does not: say so, and how to start it.
+        val mpdDown = reachable && mpd?.down == true
         views.setTextViewText(
             R.id.media_title,
-            if (cachedQueue) title ?: cached?.title ?: "" else context.getString(R.string.mpd_unknown),
+            when {
+                mpdDown -> context.getString(R.string.mpd_not_running)
+                cachedQueue -> title ?: cached?.title ?: ""
+                else -> context.getString(R.string.mpd_unknown)
+            },
         )
-        views.setTextViewText(R.id.media_artist, if (cachedQueue) player?.artist ?: "" else "")
+        views.setTextViewText(
+            R.id.media_artist,
+            when {
+                mpdDown -> mpd?.startCommand?.let { context.getString(R.string.mpd_start_with, it) } ?: ""
+                cachedQueue -> player?.artist ?: ""
+                else -> ""
+            },
+        )
         views.setTextViewText(
             R.id.media_edition,
-            if (cachedQueue) listOfNotNull(cached?.album, player?.edition).joinToString(" · ") else "",
+            if (cachedQueue && !mpdDown) listOfNotNull(cached?.album, player?.edition).joinToString(" · ") else "",
         )
 
         val art = if (cachedQueue) WidgetArtCache.load(context, appWidgetId) else null
@@ -273,6 +286,7 @@ object RemoteViewsBuilder {
             R.id.media_title,
             when {
                 host == null -> context.getString(R.string.status_unconfigured)
+                reachable && mpd?.down == true -> context.getString(R.string.mpd_not_running)
                 cachedQueue -> title ?: mpd?.title ?: ""
                 snapshot?.reachable == false -> context.getString(R.string.status_unreachable)
                 else -> context.getString(R.string.mpd_unknown)
@@ -282,6 +296,8 @@ object RemoteViewsBuilder {
         views.setTextViewText(
             R.id.media_artist,
             when {
+                reachable && mpd?.down == true ->
+                    mpd.startCommand?.let { context.getString(R.string.mpd_start_with, it) } ?: ""
                 !cachedQueue -> ""
                 snapshot?.reachable == false ->
                     offlineLabel(snapshot.fetchedAtMillis)
@@ -864,6 +880,10 @@ object RemoteViewsBuilder {
     private fun mpdLine(context: Context, snapshot: WidgetSnapshot?): CharSequence {
         val renderer = snapshot?.renderer
         val mpd = snapshot?.mpd
+        if (snapshot?.reachable == true && mpd?.down == true) {
+            val start = mpd.startCommand?.let { " · " + context.getString(R.string.mpd_start_with, it) } ?: ""
+            return context.getString(R.string.mpd_not_running) + start
+        }
         // Prefer the renderer's own self-reported title (qobuzconnect2mpd's
         // "line1", same as the dashboard's Renderer card) over MPD's tag
         // data, which falls back to the raw stream URL for a local proxy

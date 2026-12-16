@@ -92,6 +92,8 @@ object WidgetPrefs {
                 mpd.sampleRate?.let { editor.putInt("sample_rate", it) }
                 mpd.bitDepth?.let { editor.putInt("bit_depth", it) }
                 mpd.brutefirRate?.let { editor.putInt("brutefir_rate", it) }
+                editor.putBoolean("mpd_down", mpd.down)
+                editor.putString("mpd_start", mpd.startCommand)
             }
             snapshot.renderer?.let { renderer ->
                 editor.putBoolean("qobuzconnect2mpd", renderer.qobuzconnect2mpd)
@@ -141,6 +143,8 @@ object WidgetPrefs {
             sampleRate = if (p.contains("sample_rate")) p.getInt("sample_rate", 0) else null,
             bitDepth = if (p.contains("bit_depth")) p.getInt("bit_depth", 0) else null,
             brutefirRate = if (p.contains("brutefir_rate")) p.getInt("brutefir_rate", 0) else null,
+            running = if (p.contains("mpd_down")) !p.getBoolean("mpd_down", false) else null,
+            startCommand = p.getString("mpd_start", null),
         ) else null
         val rti = if (p.contains("rti_available")) RtiStatus(
             available = p.getBoolean("rti_available", false),

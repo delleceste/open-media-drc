@@ -505,6 +505,57 @@ class PlayerTests(unittest.TestCase):
         self.assertFalse(d["ok"])
         self.assertTrue(d["error"])
 
+    def test_a_stopped_mpd_says_so_and_how_to_start_it(self):
+        """The box answers, MPD's port refuses: "MPD not running", not a
+        bare "Connection refused" that clients read as the box being down."""
+        import kiosk
+        saved = kiosk._mpd_port
+        kiosk._mpd_port = lambda: 1
+        try:
+            with patch.object(kiosk.platform, "system", return_value="FreeBSD"):
+                d = APP.app.test_client().get("/k/api/player").get_json()
+            with patch.object(kiosk.platform, "system", return_value="Linux"):
+                q = APP.app.test_client().get("/k/api/queue").get_json()
+        finally:
+            kiosk._mpd_port = saved
+        self.assertEqual((d["ok"], d["error"], d["mpd_down"]), (False, "MPD not running", True))
+        self.assertEqual(d["mpd_start"], "sudo service omdrc_musicpd start")
+        self.assertEqual((q["mpd_down"], q["mpd_start"]), (True, "sudo systemctl start mpd"))
+
+    def test_now_flags_a_stopped_mpd(self):
+        APP._NOW_CACHE.update(at=0.0, state=None)
+        with patch.object(APP, "_resolve_mpd_port", return_value="1"), \
+                patch.object(APP, "_now_video", return_value=None), \
+                APP.app.app_context():
+            music = APP._now_state()["music"]
+        APP._NOW_CACHE.update(at=0.0, state=None)
+        self.assertTrue(music["mpd_down"])
+        self.assertIn("start", music["mpd_start"])
+
+
+class MpdServiceTests(unittest.TestCase):
+    """Restart MPD acts on the service that runs it on this platform."""
+
+    def test_restart_uses_the_platform_service(self):
+        calls = []
+
+        def action(name, verb):
+            calls.append((name, verb))
+            return type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+        with patch.object(APP, "_service_action", side_effect=action), \
+                patch.object(APP, "_service_running", return_value=False):
+            APP.app.test_client().post("/mpd/restart")
+        self.assertEqual(calls, [(APP.MPD_SERVICE, "onestop"), (APP.MPD_SERVICE, "onestart")])
+        self.assertEqual(APP.MPD_SERVICE, "mpd" if APP._IS_LINUX else "omdrc_musicpd")
+
+    def test_linux_names_the_unit_as_the_sudoers_grant_does(self):
+        with patch.object(APP, "_IS_LINUX", True), \
+                patch.object(APP.subprocess, "run") as run:
+            APP._service_action("mpd", "onestart")
+            APP._service_action("omdrc-cdin.service", "onestop")
+        self.assertEqual(run.call_args_list[0].args[0], ["sudo", "systemctl", "start", "mpd.service"])
+        self.assertEqual(run.call_args_list[1].args[0], ["sudo", "systemctl", "stop", "omdrc-cdin.service"])
+
 
 if __name__ == "__main__":
     unittest.main()

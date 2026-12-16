@@ -865,14 +865,15 @@ P.pollTrack = async () => {
     if (!P.stepSeekSending || !P.ring.taps || P.seekTrackKey(t) !== P.ring.taps.songid)
         P.base = { elapsed: t.elapsed, duration: t.duration, at: performance.now(), playing: t.state === 'play' };
     if (t.state === 'play' && !P.level) K.markSound();     // no level stream to listen to: trust the player
-    const title = t.ok ? (t.title || '—') : 'Nothing playing';
+    const title = t.ok ? (t.title || '—') : t.mpdDown ? 'MPD not running' : 'Nothing playing';
     if (P.titleText.textContent !== title) {
         P.titleText.textContent = title;
         P.t1.classList.remove('reading'); P.t1.scrollLeft = 0;
     }
     P.t1.title = title;
     P.t1.classList.toggle('idle', !t.ok);
-    P.t2.textContent = [t.artist, [t.album, t.edition].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+    P.t2.textContent = t.mpdStart ? `Start it with: ${t.mpdStart}`
+        : [t.artist, [t.album, t.edition].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
     P.pArtist.textContent = t.artist || '';
     P.pAlbum.textContent = [t.album, t.edition].filter(Boolean).join(' · ');
     P.fmt.textContent = P.shortFormat(t.format);

@@ -157,7 +157,9 @@ object StatusNotifier {
                 mpd.title,
                 mpd.album,
             )
-            when (mpd.state) {
+            if (mpd.down) {
+                lines += "MPD not running" + (mpd.startCommand?.let { " — start it with: $it" } ?: "")
+            } else when (mpd.state) {
                 "playing" -> lines += "Playing" + (song?.let { ": $it" } ?: "")
                 "paused" -> lines += "Paused" + (song?.let { ": $it" } ?: "")
                 "stopped" -> lines += "MPD stopped"
