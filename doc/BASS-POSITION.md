@@ -2,6 +2,12 @@
 
 ## Practical re-evaluation
 
+The [16 December implementation and results](BASS-RELATIVE.md) include a
+new offline pitch selector, paired attack measurements and blind listening
+tools. Run `python3 tools/bass_relative.py recording.flac` for the updated
+low-note balance estimate. The paired depth experiment had too few usable
+attacks to support a verdict.
+
 **On a finished stereo release, we can investigate lateral placement today.
 We cannot reliably say how far behind the orchestra the basses sound.**
 Keep the 0–10 score experimental. Changing its thresholds would leave both

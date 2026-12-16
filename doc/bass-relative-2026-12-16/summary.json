@@ -1,0 +1,820 @@
+{
+  "annotations": {
+    "beethoven": {
+      "absent": {
+        "frames": 2982,
+        "selected": 0,
+        "usable": 0
+      },
+      "bass": {
+        "correct": 296,
+        "eligible": 377,
+        "frames": 2982,
+        "missed": 64,
+        "onset_pitch_matches": 6,
+        "original_correct": 239,
+        "selected": 622,
+        "usable": 6,
+        "wrong_pitch": 17
+      },
+      "both": {
+        "correct": 272,
+        "eligible": 377,
+        "frames": 2982,
+        "missed": 100,
+        "onset_pitch_matches": 2,
+        "original_correct": 182,
+        "selected": 525,
+        "usable": 2,
+        "wrong_pitch": 5
+      },
+      "cello": {
+        "frames": 2982,
+        "selected": 0,
+        "usable": 0
+      },
+      "mix": {
+        "correct": 85,
+        "eligible": 377,
+        "frames": 2982,
+        "missed": 266,
+        "onset_pitch_matches": 1,
+        "original_correct": 77,
+        "selected": 174,
+        "usable": 2,
+        "wrong_pitch": 26
+      }
+    },
+    "bruckner": {
+      "absent": {
+        "frames": 1356,
+        "selected": 0,
+        "usable": 0
+      },
+      "bass": {
+        "correct": 73,
+        "eligible": 142,
+        "frames": 1356,
+        "missed": 63,
+        "onset_pitch_matches": 0,
+        "original_correct": 20,
+        "selected": 114,
+        "usable": 0,
+        "wrong_pitch": 6
+      },
+      "both": {
+        "correct": 73,
+        "eligible": 142,
+        "frames": 1356,
+        "missed": 63,
+        "onset_pitch_matches": 0,
+        "original_correct": 20,
+        "selected": 114,
+        "usable": 0,
+        "wrong_pitch": 6
+      },
+      "cello": {
+        "frames": 1356,
+        "selected": 0,
+        "usable": 0
+      },
+      "mix": {
+        "correct": 41,
+        "eligible": 142,
+        "frames": 1356,
+        "missed": 101,
+        "onset_pitch_matches": 2,
+        "original_correct": 18,
+        "selected": 50,
+        "usable": 2,
+        "wrong_pitch": 0
+      }
+    },
+    "mahler": {
+      "absent": {
+        "frames": 2060,
+        "selected": 0,
+        "usable": 0
+      },
+      "bass": {
+        "correct": 101,
+        "eligible": 165,
+        "frames": 2060,
+        "missed": 53,
+        "onset_pitch_matches": 0,
+        "original_correct": 54,
+        "selected": 204,
+        "usable": 1,
+        "wrong_pitch": 11
+      },
+      "both": {
+        "correct": 104,
+        "eligible": 165,
+        "frames": 2060,
+        "missed": 50,
+        "onset_pitch_matches": 0,
+        "original_correct": 40,
+        "selected": 184,
+        "usable": 2,
+        "wrong_pitch": 11
+      },
+      "cello": {
+        "frames": 2060,
+        "selected": 0,
+        "usable": 0
+      },
+      "mix": {
+        "correct": 39,
+        "eligible": 165,
+        "frames": 2060,
+        "missed": 121,
+        "onset_pitch_matches": 0,
+        "original_correct": 12,
+        "selected": 52,
+        "usable": 0,
+        "wrong_pitch": 5
+      }
+    },
+    "mozart": {
+      "absent": {
+        "frames": 3545,
+        "selected": 2,
+        "usable": 0
+      },
+      "bass": {
+        "correct": 525,
+        "eligible": 676,
+        "frames": 3545,
+        "missed": 99,
+        "onset_pitch_matches": 10,
+        "original_correct": 464,
+        "selected": 864,
+        "usable": 16,
+        "wrong_pitch": 52
+      },
+      "both": {
+        "correct": 517,
+        "eligible": 676,
+        "frames": 3545,
+        "missed": 124,
+        "onset_pitch_matches": 9,
+        "original_correct": 431,
+        "selected": 806,
+        "usable": 13,
+        "wrong_pitch": 35
+      },
+      "cello": {
+        "frames": 3545,
+        "selected": 0,
+        "usable": 0
+      },
+      "mix": {
+        "correct": 442,
+        "eligible": 676,
+        "frames": 3545,
+        "missed": 219,
+        "onset_pitch_matches": 5,
+        "original_correct": 378,
+        "selected": 665,
+        "usable": 8,
+        "wrong_pitch": 15
+      }
+    }
+  },
+  "controls": {
+    "beethoven": {
+      "automatic": {
+        "absent": {
+          "candidates": 0,
+          "usable": 0
+        },
+        "isolated": {
+          "candidates": 71,
+          "usable": 1
+        },
+        "main": {
+          "candidates": 45,
+          "usable": 0
+        }
+      },
+      "comparisons": {
+        "absent": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 0.10745474985569814,
+              "drop_db": -0.22320967883471488,
+              "fundamental_rl_db": 2.018388467191196,
+              "matched_notes": 7
+            }
+          },
+          "original_clarity": {
+            "count": 12,
+            "median_db": -3.653984647670892
+          }
+        },
+        "aligned": {
+          "change": {
+            "bass": {
+              "matched_notes": 1
+            },
+            "strings": {
+              "decay_db_s": -0.9755716862461767,
+              "drop_db": 0.42934017039312766,
+              "fundamental_rl_db": 0.9614651054775647,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 13,
+            "median_db": -3.1461877193182834
+          }
+        },
+        "early": {
+          "change": {
+            "bass": {
+              "matched_notes": 1
+            },
+            "strings": {
+              "decay_db_s": -1.5726794275564107,
+              "drop_db": -0.29039270559437913,
+              "fundamental_rl_db": -2.032371301706363,
+              "matched_notes": 5
+            }
+          },
+          "original_clarity": {
+            "count": 14,
+            "median_db": -4.529351682492042
+          }
+        },
+        "far": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -0.23371903309018371,
+              "drop_db": -0.27701168994413994,
+              "fundamental_rl_db": 0.9622852969890415,
+              "matched_notes": 7
+            }
+          },
+          "original_clarity": {
+            "count": 9,
+            "median_db": -3.931673027734303
+          }
+        },
+        "long": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": -0.7883177904314573,
+              "drop_db": -0.3965290740073999,
+              "fundamental_rl_db": -0.23273737273807796,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 14,
+            "median_db": -3.7303635312236754
+          }
+        },
+        "louder": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 1.0239217731474195,
+              "drop_db": 0.17240548306259296,
+              "fundamental_rl_db": 0.1665623463250503,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 15,
+            "median_db": -3.9333434211255676
+          }
+        },
+        "main": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": 0.0,
+              "drop_db": 0.0,
+              "fundamental_rl_db": 0.0,
+              "matched_notes": 9
+            }
+          },
+          "original_clarity": {
+            "count": 12,
+            "median_db": -3.611797886937843
+          }
+        },
+        "near": {
+          "change": {
+            "bass": {
+              "matched_notes": 1
+            },
+            "strings": {
+              "decay_db_s": 0.03916439127211646,
+              "drop_db": -0.30790150741239275,
+              "fundamental_rl_db": 1.445364083803575,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 10,
+            "median_db": -3.867502260368572
+          }
+        },
+        "short": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": 1.8183671239059063,
+              "drop_db": 0.38151757818881404,
+              "fundamental_rl_db": 0.11445743563629929,
+              "matched_notes": 9
+            }
+          },
+          "original_clarity": {
+            "count": 6,
+            "median_db": -2.093157055802317
+          }
+        },
+        "strong": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 3.913301302124034,
+              "drop_db": 0.466301520170468,
+              "fundamental_rl_db": 9.64818797501814,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 14,
+            "median_db": -3.191312780301565
+          }
+        }
+      },
+      "dry_candidates": {
+        "bass": 79,
+        "strings": 138
+      }
+    },
+    "bruckner": {
+      "automatic": {
+        "absent": {
+          "candidates": 2,
+          "usable": 0
+        },
+        "isolated": {
+          "candidates": 25,
+          "usable": 0
+        },
+        "main": {
+          "candidates": 13,
+          "usable": 2
+        }
+      },
+      "comparisons": {
+        "absent": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -0.6113746761305894,
+              "drop_db": -0.02603066932636855,
+              "fundamental_rl_db": -0.07844140534111255,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 1,
+            "median_db": 0.5762863654452435
+          }
+        },
+        "aligned": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": 2.760798590965045,
+              "drop_db": 0.4646823933533524,
+              "fundamental_rl_db": 0.13303819628483327,
+              "matched_notes": 7
+            }
+          },
+          "original_clarity": {
+            "count": 4,
+            "median_db": -2.9589924035680184
+          }
+        },
+        "early": {
+          "change": {
+            "bass": {
+              "matched_notes": 1
+            },
+            "strings": {
+              "decay_db_s": 0.053720074961859154,
+              "drop_db": -0.3104816695923569,
+              "fundamental_rl_db": -0.36331135475537285,
+              "matched_notes": 5
+            }
+          },
+          "original_clarity": {
+            "count": 7,
+            "median_db": -2.323657937299874
+          }
+        },
+        "far": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 0.04195940069018533,
+              "drop_db": -0.18481894126791776,
+              "fundamental_rl_db": -0.1938598555225458,
+              "matched_notes": 7
+            }
+          },
+          "original_clarity": {
+            "count": 4,
+            "median_db": -2.141021831207339
+          }
+        },
+        "long": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -3.6378117669040506,
+              "drop_db": -0.5257448198665533,
+              "fundamental_rl_db": 0.11068105933854022,
+              "matched_notes": 10
+            }
+          },
+          "original_clarity": {
+            "count": 4,
+            "median_db": -3.7965067856327543
+          }
+        },
+        "louder": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": -0.759533639504915,
+              "drop_db": -0.04224660840716954,
+              "fundamental_rl_db": -0.04151356772557502,
+              "matched_notes": 8
+            }
+          },
+          "original_clarity": {
+            "count": 2,
+            "median_db": -2.0050763540039105
+          }
+        },
+        "main": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": 0.0,
+              "drop_db": 0.0,
+              "fundamental_rl_db": 0.0,
+              "matched_notes": 10
+            }
+          },
+          "original_clarity": {
+            "count": 2,
+            "median_db": -1.6570921567499426
+          }
+        },
+        "near": {
+          "change": {
+            "bass": {
+              "matched_notes": 1
+            },
+            "strings": {
+              "decay_db_s": -1.467475960806551,
+              "drop_db": -0.15602640227989273,
+              "fundamental_rl_db": -0.5120949686871469,
+              "matched_notes": 6
+            }
+          },
+          "original_clarity": {
+            "count": 5,
+            "median_db": -1.8144469473665668
+          }
+        },
+        "short": {
+          "change": {
+            "bass": {
+              "matched_notes": 2
+            },
+            "strings": {
+              "decay_db_s": 2.9857241561221244,
+              "drop_db": 0.5456816803496842,
+              "fundamental_rl_db": -0.0540237657765702,
+              "matched_notes": 9
+            }
+          },
+          "original_clarity": {
+            "count": 3,
+            "median_db": -1.145864883550382
+          }
+        },
+        "strong": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 8.643168794598132,
+              "drop_db": 1.4082074814490317,
+              "fundamental_rl_db": 1.982108463211076,
+              "matched_notes": 5
+            }
+          },
+          "original_clarity": {
+            "count": 5,
+            "median_db": -3.7966544529315573
+          }
+        }
+      },
+      "dry_candidates": {
+        "bass": 22,
+        "strings": 100
+      }
+    },
+    "mahler": {
+      "automatic": {
+        "absent": {
+          "candidates": 11,
+          "usable": 2
+        },
+        "isolated": {
+          "candidates": 28,
+          "usable": 1
+        },
+        "main": {
+          "candidates": 24,
+          "usable": 2
+        }
+      },
+      "comparisons": {
+        "absent": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -0.1517122687678416,
+              "drop_db": -0.007301559935550372,
+              "fundamental_rl_db": 0.051160067968629264,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "aligned": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -0.6379528785951099,
+              "drop_db": 0.42064539025167047,
+              "fundamental_rl_db": 0.6688507710869263,
+              "matched_notes": 4
+            }
+          },
+          "original_clarity": {
+            "count": 2,
+            "median_db": -5.2700520457203694
+          }
+        },
+        "early": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -3.6734580296863086,
+              "drop_db": -0.13913795763613734,
+              "fundamental_rl_db": -0.7431052491865451,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "far": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -2.550666269323692,
+              "drop_db": 0.23443047222471236,
+              "fundamental_rl_db": 0.8223560813006379,
+              "matched_notes": 4
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "long": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -2.9295657485841353,
+              "drop_db": -0.5750254089806281,
+              "fundamental_rl_db": 0.061079852744644114,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "louder": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -3.939364445582452,
+              "drop_db": -0.31537711299061977,
+              "fundamental_rl_db": 0.12746933636469548,
+              "matched_notes": 4
+            }
+          },
+          "original_clarity": {
+            "count": 1,
+            "median_db": -2.3639116206610904
+          }
+        },
+        "main": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 0.0,
+              "drop_db": 0.0,
+              "fundamental_rl_db": 0.0,
+              "matched_notes": 4
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "near": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": -5.457741849928979,
+              "drop_db": -0.4518987904043765,
+              "fundamental_rl_db": 0.0525501706773559,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 0,
+            "median_db": null
+          }
+        },
+        "short": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 2.469227243597942,
+              "drop_db": 0.6111306371863261,
+              "fundamental_rl_db": -0.02664733914181472,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 1,
+            "median_db": 2.011469583053454
+          }
+        },
+        "strong": {
+          "change": {
+            "bass": {
+              "matched_notes": 0
+            },
+            "strings": {
+              "decay_db_s": 5.458865695160348,
+              "drop_db": 2.242562975661179,
+              "fundamental_rl_db": 2.5895091728247825,
+              "matched_notes": 3
+            }
+          },
+          "original_clarity": {
+            "count": 6,
+            "median_db": -2.4802210760544643
+          }
+        }
+      },
+      "dry_candidates": {
+        "bass": 34,
+        "strings": 79
+      }
+    }
+  },
+  "seating": {
+    "AB": {
+      "absent_with_balance": 2,
+      "both_signs": 4,
+      "complete": 9,
+      "endpoints": 6,
+      "groups": 9,
+      "ordered": 4
+    },
+    "ORTF": {
+      "absent_with_balance": 1,
+      "both_signs": 9,
+      "complete": 9,
+      "endpoints": 9,
+      "groups": 9,
+      "ordered": 9
+    },
+    "XY": {
+      "absent_with_balance": 1,
+      "both_signs": 9,
+      "complete": 9,
+      "endpoints": 9,
+      "groups": 9,
+      "ordered": 9
+    },
+    "all": {
+      "absent_with_balance": 4,
+      "both_signs": 22,
+      "complete": 27,
+      "endpoints": 24,
+      "groups": 27,
+      "ordered": 22
+    },
+    "beethoven": {
+      "absent_with_balance": 0,
+      "both_signs": 8,
+      "complete": 9,
+      "endpoints": 8,
+      "groups": 9,
+      "ordered": 8
+    },
+    "bruckner": {
+      "absent_with_balance": 0,
+      "both_signs": 7,
+      "complete": 9,
+      "endpoints": 8,
+      "groups": 9,
+      "ordered": 6
+    },
+    "mahler": {
+      "absent_with_balance": 4,
+      "both_signs": 7,
+      "complete": 9,
+      "endpoints": 8,
+      "groups": 9,
+      "ordered": 8
+    }
+  }
+}

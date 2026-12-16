@@ -28,6 +28,12 @@ validation. Git history preserves the development record. The current
 
 ## Double-bass position
 
+The [16 December implementation and results](BASS-RELATIVE.md) include a
+new offline pitch selector, paired attack measurements and blind listening
+tools. Run `python3 tools/bass_relative.py recording.flac` for the updated
+low-note balance estimate. The paired depth experiment had too few usable
+attacks to support a verdict.
+
 The [December position audit](BASS-POSITION.md) separates left/right
 movement, propagation distance and perceived depth. For a stereo passage,
 run `python3 tools/bass_position.py passage.flac`. Inspect the fundamental
