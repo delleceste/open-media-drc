@@ -58,6 +58,43 @@ class Relative(unittest.TestCase):
         with self.assertRaises(ValueError):
             probe.Note('bass', 1, float('nan'))
 
+    def test_session_summary_uses_one_selection_and_keeps_sparse_tracks(self):
+        from unittest.mock import patch
+        x = plucks()
+        with patch.object(probe, 'pitches', wraps=probe.pitches) as pitches:
+            result = probe.track_summary(x)
+            pitches.assert_called_once()
+        self.assertEqual(result['median_fund_db'], probe.balance(x)['median_fund_db'])
+        self.assertEqual(result['attacks'], 3)
+        self.assertGreater(result['drop_db'], 0)
+        self.assertGreater(result['decay_db_s'], 0)
+        self.assertNotIn('drop_db', probe.track_summary(plucks(count=2)))
+        self.assertEqual(probe.track_summary(x*0), dict(frames=0, candidates=0, attacks=0))
+
+    def test_demo_download_cache_and_integrity(self):
+        import hashlib
+        import io
+        import zipfile
+        from unittest.mock import patch
+        import bass_demo
+
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w') as archive:
+            archive.writestr('sample_kb_6.mp3', b'bass')
+            archive.writestr('sample_kb_1.mp3', b'other mic')
+        digest = hashlib.sha256(data.getvalue()).hexdigest()
+        data.seek(0)
+        with tempfile.TemporaryDirectory() as d, patch.dict(bass_demo.ARCHIVES, sample=digest), \
+                patch.object(bass_demo.urllib.request, 'urlopen', return_value=data) as fetch:
+            root = Path(d)
+            bass_demo.extract('sample', root, root/'first')
+            bass_demo.extract('sample', root, root/'cached')
+            fetch.assert_called_once()
+            self.assertEqual(list((root/'cached').iterdir()), [root/'cached'/'sample_kb_6.mp3'])
+            (root/'sample.zip').write_bytes(b'corrupt')
+            with self.assertRaises(ValueError):
+                bass_demo.extract('sample', root, root/'corrupt')
+
     def test_blind_pair(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

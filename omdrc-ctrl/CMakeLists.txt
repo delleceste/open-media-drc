@@ -126,7 +126,7 @@ endif()
 
 # Python application + docs + helper scripts
 install(FILES src/app.py src/configuration.py src/bitperfect.py
-              src/audio_diagnostics.py src/drdb.py src/drmeter.py src/dr_store.py src/dr_sync.py src/dr_volumes.py src/bass_live.py
+              src/audio_diagnostics.py src/drdb.py src/drmeter.py src/dr_store.py src/dr_sync.py src/dr_volumes.py
               src/qobuz_search.py src/qobuz_web.py src/qobuz_favorites.py src/qobuz_review.py src/qobuz_ai.py src/qobuz_magazines.py src/openhome.py src/mpd_library.py src/local_db.py src/qobuz_words.txt
               src/qobuz_artists.txt
               README.md SPECTRUM_ANALYZER.md
@@ -134,7 +134,11 @@ install(FILES src/app.py src/configuration.py src/bitperfect.py
 
 # The bass depth detector, run by bass_live.py on every track played; it
 # lives in tools/ because it also runs on its own on any file.
-install(FILES ../tools/bass_depth.py DESTINATION lib/omdrcctrl)
+install(FILES src/bass_live.py ../tools/bass_depth.py ../tools/bass_relative.py
+              ../tools/bass_listening.py
+        DESTINATION lib/omdrcctrl COMPONENT omdrc-bass)
+install(FILES src/kiosk/static/widgets/bass-depth.js
+        DESTINATION lib/omdrcctrl/kiosk/static/widgets COMPONENT omdrc-bass)
 
 # The bit-perfect tap suite.  These must travel together: the tap scripts
 # resolve bitperfect-lib.py next to $0, so shipping one without the others
@@ -168,7 +172,8 @@ install(PROGRAMS ../scripts/omdrc-config-helper.py
 # Default AI prompts; <state_dir>/prompts/<name>.txt overrides one per box.
 install(DIRECTORY src/prompts DESTINATION lib/omdrcctrl)
 install(DIRECTORY src/kiosk DESTINATION lib/omdrcctrl
-        PATTERN "__pycache__" EXCLUDE)
+        PATTERN "__pycache__" EXCLUDE
+        PATTERN "bass-depth.js" EXCLUDE)
 
 # Jinja2 templates
 install(DIRECTORY src/templates

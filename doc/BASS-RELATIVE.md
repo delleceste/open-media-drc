@@ -3,7 +3,56 @@
 **Use the new offline selector to check the stereo balance of low notes.**
 It improves lateral placement on the simulated seating test. The attack and
 decay measurements still leave too little evidence to rank perceived depth.
-The live detector, its stored analyses and score are unchanged.
+Detector 1.7 now shows the whole-track measurements on the Bass depth card.
+Its experimental score is unchanged. Earlier analyses remain readable.
+
+## Install on the hi-fi machine
+
+From the repository root on an already configured host, update only the
+bass component using the existing CMake cache. A normal full installation
+also includes these files. The controller needs NumPy, SciPy and ffmpeg.
+
+```sh
+git pull --ff-only origin master
+cmake -S . -B build
+sudo cmake --install build --component omdrc-bass
+```
+
+Restart just the controller with `sudo service omdrcctrl restart` on
+FreeBSD or `sudo systemctl restart omdrcctrl` on Linux. Reload the panel,
+open **Listen → Bass depth → Show** or **Experimental → Bass depth** in the
+kiosk, start a tracking session and play an orchestral track. As with all
+tracking sessions, tracks can be copied to the configured music drive.
+The controller reanalyses older results when a track plays in a session.
+For a saved track, use **Analysed tracks → Analyse again**.
+
+Look for **Low notes · 29–63 Hz** above the experimental score. This line
+summarizes the whole track even when the timeline cursor moves. It shows
+the selected frame count, median fundamental R−L when available and
+the number of candidate attacks retained. Three or more retained attacks
+also give median drop and decay. The probe does not alter playback or
+apply a filter. The command-line JSON from `bass_depth.py --json` carries
+the same measurements under `low_notes`.
+
+## Rebuild the nine listening pairs at home
+
+The audio stays outside Git. From the checkout, run the following command
+with Python 3.11 or later, NumPy, SciPy and ffmpeg. It downloads about
+392 MB of original Aalto archives, checks SHA-256, renders the controls
+and randomizes the trials. Allow several GB of temporary space and run
+the render before listening. The controller can be used without this step.
+
+```sh
+python3 tools/bass_demo.py build/home-trial
+```
+
+Play the A and B files in `build/home-trial/listen/` at the same volume
+and record A, B or SAME in `answers.csv` for whichever places the basses
+farther behind the strings. Keep the tracking card closed during blind
+comparisons. After all nine answers, run
+`python3 tools/bass_listening.py reveal build/home-trial`. Use a new
+destination for another session. The downloaded archives are reused.
+The [listening protocol](#blind-listening) also accepts your own WAV pairs.
 
 ## Try a recording
 

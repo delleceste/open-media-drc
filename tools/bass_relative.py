@@ -65,9 +65,9 @@ def pitches(pair, section='bass'):
     return f, accepted
 
 
-def balance(pair):
+def balance(pair, *, selection=None):
     """Median channel balance on supported fundamentals, independent of attack shape."""
-    f, ok = pitches(pair)
+    f, ok = pitches(pair) if selection is None else selection
     frames = np.flatnonzero(ok)
     result = {'frames': len(frames)}
     if len(frames) < 20:
@@ -83,9 +83,9 @@ def balance(pair):
     return result
 
 
-def candidates(pair, section='bass'):
+def candidates(pair, section='bass', *, selection=None):
     """Propose pitch runs, leaving articulation and instrument unverified."""
-    f, ok = pitches(pair, section)
+    f, ok = pitches(pair, section) if selection is None else selection
     notes = []
     i = 0
     while i < len(f):
@@ -190,6 +190,21 @@ def compare(rows):
         out['bass_minus_strings'] = {k: out['bass'][k]-out['strings'][k]
                                      for k in ('drop_db', 'decay_db_s')}
     return out
+
+
+def track_summary(pair):
+    """Bounded session payload, sharing one pitch pass across both measurements."""
+    selection = pitches(pair)
+    result = balance(pair, selection=selection)
+    notes = candidates(pair, selection=selection)
+    rows = analyse([pair], notes)
+    usable = [r['measurements'][0] for r in rows if 'measurements' in r
+              and 'reason' not in r['measurements'][0]]
+    result.update(candidates=len(notes), attacks=len(usable))
+    if len(usable) >= 3:
+        for field in ('drop_db', 'decay_db_s'):
+            result[field] = float(np.median([m[field] for m in usable]))
+    return result
 
 
 if __name__ == '__main__':

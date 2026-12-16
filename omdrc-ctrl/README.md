@@ -380,6 +380,11 @@ ends it. During a session:
   or not on a mounted drive (an unmounted drive's empty mount point lies on
   the system disk) tracks are analysed from a work directory and not kept,
   and the card says why.
+- Detector 1.7 adds **Low notes · 29–63 Hz** above the score. Positive R−L
+  means more fundamental energy on the right. Balance needs 20 selected
+  frames and decay needs three retained attacks. These whole-track cues
+  cannot establish perceived depth. See the [installation and listening
+  instructions](../doc/BASS-RELATIVE.md#install-on-the-hi-fi-machine).
 - The card shows the analysis as a timeline: one lane per context (basses
   alone, with other sections, under a tutti, pizzicato), each passage coloured
   by its experimental 0–10 score (green/yellow/red heuristic depth labels;

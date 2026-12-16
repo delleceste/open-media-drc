@@ -79,6 +79,7 @@ function mount(root) {
     const keptAgainBtn = h('button', { type: 'button', class: 'bd-btn bd-mini', onclick: reanalyseKept, hidden: true }, 'Analyse again');
     const browseLine = h('div', { class: 'bd-browse', hidden: true }, browseText, ' ', keptAgainBtn);
     const trackLine = h('div', { class: 'bd-track' });
+    const lowNotes = h('div', { class: 'bd-score-text', hidden: true });
     const score = h('div', { class: 'bd-score' });
     const timeline = h('div', { class: 'bd-tl', onclick: pick });
     // The table shows the whole track, or the passages at the cursor: set by
@@ -109,12 +110,13 @@ function mount(root) {
     clear(root).append(h('div', { class: 'bass-depth' },
         startBox, runBox, saveLine,
         h('div', { class: 'bd-head' }, statusLine, h('span', { class: 'bd-spacer' }), againBtn, listBtn, backBtn),
-        listBox, browseLine, trackLine, score, timeline, cursorRow, tableHead, table,
+        listBox, browseLine, trackLine, lowNotes, score, timeline, cursorRow, tableHead, table,
         h('div', { class: 'bd-fb' },
             h('div', { class: 'bd-fb-q' }, 'How deep do the basses sound right now?'),
             fbButtons, noteBox, msg, tapList),
         h('details', { class: 'bd-explain' }, h('summary', {}, 'How this works'),
-            h('p', {}, 'Nothing happens until you start a tracking session, for the recordings you mean to evaluate. During a session every track played is analysed in the background and kept on the music drive (a streamed track is fetched again, a local one copied), so the drive can travel with you. The analysis finds the passages where the double basses play alone, with other sections, under a tutti, or pizzicato. Solo and with-sections passages can receive an experimental depth score from 0 to 10: green 7 and above, yellow 4–7, red below 4. The score has not been validated as perceived distance. Grey passages have no score: they may be too short, lack a matching reference, or belong to tutti or pizzicato contexts. Balance is where the basses sit, right or left in dB, measured on their harmonics (which can include cellos doubling them an octave up) and, as Bal. fund, around their fundamental, where other low instruments may also contribute. Move the Position slider, or tap the graph, to read the passages at one moment. Only solo and with-sections passages count towards the track score; tutti and pizzicato are shown but not yet calibrated. Bowed bass candidates are searched up to 66 Hz, including the cello’s lowest C2; plucked lines sit higher, so pizzicato is searched up to G2 (98 Hz), and there it may include cellos playing the same notes.'),
+            h('p', {}, 'Low notes uses a separate whole-track pitch check below the usual cello range. Positive R−L means more energy on the right, negative on the left. At least 20 frames are needed for balance and three isolated attacks for median decay. Other instruments can pass these checks. These measurements do not establish distance or change the score.'),
+            h('p', {}, 'Nothing happens until you start a tracking session, for the recordings you mean to evaluate. During a session every track played is analysed in the background and kept on the music drive (a streamed track is fetched again, a local one copied), so the drive can travel with you. The analysis finds the passages where the double basses play alone, with other sections, under a tutti, or pizzicato. Solo and with-sections passages can receive an experimental depth score from 0 to 10: green 7 and above, yellow 4–7, red below 4. The score has not been validated as perceived distance. Grey passages have no score: they may be too short, lack a matching reference, or belong to tutti or pizzicato contexts. The table reports right-minus-left level in dB on candidate harmonics (which can include cellos doubling them an octave up) and, as Bal. fund, around their fundamental, where other low instruments may also contribute. Move the Position slider, or tap the graph, to read the passages at one moment. Only solo and with-sections passages count towards the track score; tutti and pizzicato are shown but not yet calibrated. Bowed bass candidates are searched up to 66 Hz, including the cello’s lowest C2; plucked lines sit higher, so pizzicato is searched up to G2 (98 Hz), and there it may include cellos playing the same notes.'),
             h('p', {}, 'Tap Forward, In between or Back whenever the basses catch your ear. The box records the moment you heard (the DRC delay is taken off) and the passage under it, plus your note. Sessions, taps and analyses travel with the DR log’s sync, and can be compared with the experimental measurements. Listening judgments collected while scores are visible are not blind validation.'),
             h('p', {}, 'Background: doc/BASS-DEPTH-DETECTOR.md in the open-media-drc repository.'))));
 
@@ -163,9 +165,24 @@ function mount(root) {
 
     function paintAnalysis() {
         const res = S.analysis;
+        clear(lowNotes).hidden = true;
         clear(score); clear(timeline); clear(table); clear(tableHead);
         cursorRow.hidden = !res;
         if (!res) { S.cur = null; score.append(h('span', { class: 'bd-muted' }, S.view && S.view.track ? 'No analysis of this track yet.' : '')); return; }
+        const low = res.low_notes;
+        if (low) {
+            const level = low.median_fund_db;
+            const balance = Number.isFinite(level)
+                ? `R−L ${num(level, 1, true)} dB`
+                : 'Insufficient balance evidence';
+            const decay = Number.isFinite(low.drop_db) && Number.isFinite(low.decay_db_s)
+                ? ` · Median drop ${num(low.drop_db, 1)} dB · Decay ${num(low.decay_db_s, 1)} dB/s`
+                : ' · Too few isolated attacks for decay';
+            lowNotes.append(h('strong', {}, `Low notes · 29–63 Hz · ${balance}`),
+                h('span', { class: 'bd-muted' },
+                    `Whole track · ${low.frames} frames · ${low.attacks} of ${low.candidates} candidate attacks retained${decay}`));
+            lowNotes.hidden = false;
+        }
         const d = res.depth;
         if (d) {
             score.append(h('span', { class: `bd-badge ${d.band}` }, d.score.toFixed(1)),

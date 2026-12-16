@@ -1,6 +1,6 @@
 # Bass depth: algorithms
 
-Detector 1.6 / bassval renderer 2. Implementation reference. Current usage and interpretation are in
+Detector 1.7 / bassval renderer 2. Implementation reference. Current usage and interpretation are in
 [BASS-DEPTH-DETECTOR.md](BASS-DEPTH-DETECTOR.md); this file is the
 reference for what the code does. The completed
 [Aalto validation](BASS-DEPTH-AALTO-VALIDATION.md) found no reliable depth
@@ -8,6 +8,7 @@ scale from these cues in the tested conditions.
 
 | Part | Code | Section |
 |---|---|---|
+| Whole-track low notes in tracking sessions and JSON | `tools/bass_relative.py` | [Selection and attack analysis](BASS-RELATIVE.md#measurement-details) |
 | Offline stereo and synchronized-reference diagnostics | `tools/bass_position.py` | [Position audit](BASS-POSITION.md) |
 | Detector | `tools/bass_depth.py` | [1](#1-the-detector-toolsbass_depthpy) |
 | Live sessions on the box | `omdrc-ctrl/src/bass_live.py` | [2](#2-live-sessions-omdrc-ctrlsrcbass_livepy) |

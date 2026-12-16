@@ -32,6 +32,7 @@ BLOCKS = [
      "fund_db": -10.0, "score": 2.0, "band": "red"},
 ]
 RAW = {"file": "x", "version": "9.9", "duration_s": 60.0, "bass_seconds": 20.0,
+       "low_notes": {"frames": 34, "median_fund_db": -1.5, "attacks": 1, "candidates": 5},
        "pitch_variety": 5, "verdict": "none", "verdict_text": "", "segments": [1, 2],
        "contexts": {"solo": {"seconds": 8.0, "passages": [[10, 20]], "coh_ratio": 1.1}},
        "depth": {"score": 8.5, "band": "green"}, "blocks": BLOCKS}
@@ -113,6 +114,7 @@ class Worker(unittest.TestCase):
         a = self.store.analysis("local:Album|01.flac")
         self.assertEqual(a["status"], "done")
         self.assertEqual(a["result"]["depth"]["score"], 8.5)
+        self.assertEqual(a["result"]["low_notes"], RAW["low_notes"])
         self.assertNotIn("segments", a["result"])                      # compacted
         self.assertNotIn("passages", a["result"]["contexts"]["solo"])
         self.assertEqual(a["genre"], "Classical")

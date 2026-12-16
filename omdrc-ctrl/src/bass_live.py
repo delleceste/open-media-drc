@@ -93,7 +93,7 @@ def block_at(result: dict | None, pos: float) -> dict | None:
 def compact(raw: dict) -> dict:
     """What is kept of bass_depth.py's JSON for one file."""
     keep = ("version", "duration_s", "bass_seconds", "pitch_variety", "verdict",
-            "verdict_text", "depth", "blocks")
+            "verdict_text", "depth", "blocks", "low_notes")
     out = {k: raw[k] for k in keep if k in raw}
     out["contexts"] = {name: {k: v for k, v in c.items() if k != "passages"}
                        for name, c in (raw.get("contexts") or {}).items()}

@@ -78,7 +78,7 @@ from scipy.signal import find_peaks
 
 # Bumped whenever results change: the box re-analyses tracks stored under an
 # older version, and calibration only compares results of one version.
-VERSION = "1.6"
+VERSION = "1.7"
 
 SR = 16000          # analysis rate: everything of interest is below 4 kHz
 NFFT = 4096         # 256 ms frames, 3.9 Hz bins: resolves 30 Hz fundamentals
@@ -1240,6 +1240,11 @@ def main():
             print(f"{f}: mono (L == R): no stereo to analyse", file=sys.stderr)
             continue
         res = analyze(x, opts, name=f)
+        if opts.json:
+            # The tracking card uses whole-track measurements, independent
+            # of the experimental depth score and its reference selection.
+            from bass_relative import track_summary
+            res["low_notes"] = track_summary(x)
         report(res)
         if opts.plot:
             os.makedirs(opts.plot, exist_ok=True)

@@ -1,6 +1,8 @@
 # Bass depth detector (`tools/bass_depth.py`)
 
-Current implementation: **detector 1.6 / bassval renderer 2**.
+Current implementation: **detector 1.7 / bassval renderer 2**.
+Version 1.7 adds the whole-track low-note summary to JSON and the tracking
+card. See [hi-fi installation and listening tests](BASS-RELATIVE.md#install-on-the-hi-fi-machine).
 The detector reports candidate low-bass passages, stereo/spectral measurements,
 an experimental 0–10 depth score, and a possible unaligned-spot verdict.
 
@@ -39,7 +41,7 @@ movement, propagation distance and perceived depth. For a stereo passage,
 run `python3 tools/bass_position.py passage.flac`. Inspect the fundamental
 R−L level alongside the harmonic balance. Both can follow other players.
 Only the optional synchronized dry-reference experiment reports path length.
-These offline measurements leave the live detector and its score unchanged.
+The live low-note summary is independent of the experimental depth score.
 See the [practical re-evaluation](BASS-POSITION.md#practical-re-evaluation)
 for what can be assessed today and the [proposed listening experiment](BASS-POSITION.md#proposed-experiment-for-perceived-depth)
 for how to test relative depth within the orchestra.
