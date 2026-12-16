@@ -1283,61 +1283,90 @@ P.aiSettings = K.openAISettings = async (required = false) => {
     // login`, this device opens the claude.ai URL, and the code claude.ai shows
     // afterwards is pasted back and typed into the waiting login on the box.
     const login = h('div', { class: 'qz-ai-login' });
-    let loginTimer = null, followed = false;    // followed: a sign-in seen live in this dialog
+    // followed: a sign-in seen live in this dialog, so its outcome is worth reporting.
+    // shown: the view on screen.  Polling repaints only when it changes, so the code
+    // being pasted and the button about to be tapped are never replaced under the finger.
+    let loginTimer = null, followed = false, shown = '';
     const loginLive = s => ['starting', 'waiting', 'verifying'].includes(s?.phase);
     const pollLogin = (delay = 2000) => {
         clearTimeout(loginTimer);
         loginTimer = setTimeout(async () => {
             if (!scrim.isConnected) return;
-            paintLogin(await K.api('/qobuz/ai/login'));
+            const s = await K.api('/qobuz/ai/login');
+            paintLogin(s.phase ? s : { phase: 'error', error: s.error || 'Could not reach the server.' });
         }, delay);
     };
-    const paintLogin = s => {
-        K.clear(login);
-        login.hidden = provider.value !== 'claude_account';
-        if (s?.phase === 'done' && s.account_ready && followed) {
-            followed = false;
-            d.account_ready = true; paintAccount();
-            K.toast('Claude is signed in on this server');
-        }
-        if (loginLive(s)) followed = true;
-        if (loginLive(s)) pollLogin(s.phase === 'waiting' ? 3000 : 1500);
-        const cancel = h('button', { type: 'button', class: 'btn', onclick: async () => {
-            paintLogin(await P.aiPost('/qobuz/ai/login/cancel', {})); } }, 'Cancel sign-in');
-        if (s?.phase === 'waiting') {
-            const code = h('input', { type: 'text', 'aria-label': 'Code from claude.ai', autocomplete: 'off',
-                autocapitalize: 'off', spellcheck: 'false', placeholder: 'Paste the code from claude.ai' });
-            const send = h('button', { type: 'button', class: 'btn primary', onclick: async () => {
-                if (!code.value.trim()) { code.focus(); return; }
-                send.disabled = true;
-                const r = await P.aiPost('/qobuz/ai/login/code', { code: code.value });
-                if (!r.ok && r.phase === undefined) { send.disabled = false; K.toast(r.error, 'error'); return; }
-                paintLogin(r);
-            } }, 'Send code');
-            login.append(
-                h('p', { class: 'small' }, '1. Open the sign-in page and sign in to your Claude account.'),
-                h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn primary',
-                    onclick: () => K.openExternal(s.url) }, 'Open claude.ai sign-in')),
-                h('p', { class: 'small muted', style: 'word-break: break-all; user-select: all' }, s.url),
-                h('p', { class: 'small' }, '2. Copy the code claude.ai shows at the end and paste it here.'),
-                h('label', {}, 'Code', code), h('div', { class: 'sheet-actions' }, cancel, send));
-            return;
-        }
-        if (loginLive(s)) {
-            login.append(h('p', { class: 'small muted' }, s.phase === 'verifying'
-                ? 'Checking the code with Claude…' : 'Starting the sign-in on the server…'), cancel);
-            return;
-        }
-        if (s?.phase === 'error' && s.error && followed) login.append(h('div', { class: 'errbox' }, s.error));
-        login.append(h('button', { type: 'button', class: 'btn', onclick: async () => {
-            if (d.account_ready && !await K.confirm({ title: 'Sign in again?',
-                message: 'Claude Code on this server is already signed in. Signing in again replaces that account with the one you sign in with now.',
-                ok: 'Sign in again' })) return;
-            followed = true;
-            K.clear(login).append(h('p', { class: 'small muted' }, 'Starting the sign-in on the server…'));
-            const r = await P.aiPost('/qobuz/ai/login/start', {});
+    const box = (kind, text) => h('div', { class: 'errbox ' + kind, role: kind === 'bad' ? 'alert' : 'status' }, text);
+    const stopButton = () => h('div', { class: 'small muted' },
+        h('button', { type: 'button', class: 'btn', onclick: async () => {
+            const r = await P.aiPost('/qobuz/ai/login/cancel', {});
             paintLogin(r.phase ? r : { phase: 'error', error: r.error });
-        } }, d.account_ready ? 'Sign in again…' : 'Sign in to Claude…'));
+        } }, 'Stop this sign-in'),
+        ' Ends the sign-in waiting on the server. The server’s current Claude login is left as it is.');
+    const startButton = label => h('button', { type: 'button', class: 'btn', onclick: async () => {
+        if (d.account_ready && !await K.confirm({ title: 'Sign in again?',
+            message: 'Claude Code on this server is already signed in. Signing in again replaces that account with the one you sign in with now.',
+            ok: 'Sign in again' })) return;
+        followed = true;
+        shown = 'starting';
+        K.clear(login).append(box('info', 'Starting the sign-in on the server…'));
+        const r = await P.aiPost('/qobuz/ai/login/start', {});
+        paintLogin(r.phase ? r : { phase: 'error', error: r.error });
+    } }, label);
+    const waitingView = s => {
+        const status = h('div');
+        const code = h('input', { type: 'text', 'aria-label': 'Code from claude.ai', autocomplete: 'off',
+            autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send', placeholder: 'Paste the code from claude.ai' });
+        const send = h('button', { type: 'button', class: 'btn primary', onclick: async () => {
+            if (!code.value.trim()) {
+                K.clear(status).append(box('bad', 'Paste the code claude.ai showed first.'));
+                code.focus(); return;
+            }
+            send.disabled = code.disabled = true;
+            send.textContent = 'Sending…';
+            K.clear(status).append(box('info', 'Checking the code with Claude…'));
+            const r = await P.aiPost('/qobuz/ai/login/code', { code: code.value });
+            if (r.phase) { paintLogin(r); return; }
+            send.disabled = code.disabled = false;
+            send.textContent = 'Send code';
+            K.clear(status).append(box('bad', r.error || 'The code could not be sent.'));
+        } }, 'Send code');
+        code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send.click(); } };
+        login.append(
+            h('p', { class: 'small' }, '1. Open the sign-in page and sign in to your Claude account.'),
+            h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn primary',
+                onclick: () => K.openExternal(s.url) }, 'Open claude.ai sign-in')),
+            h('p', { class: 'small muted', style: 'word-break: break-all; user-select: all' }, s.url),
+            h('p', { class: 'small' }, '2. Copy the code claude.ai shows at the end, paste it here and send it.'),
+            h('label', {}, 'Code', code), h('div', { class: 'sheet-actions' }, send), status, stopButton());
+    };
+    const paintLogin = s => {
+        login.hidden = provider.value !== 'claude_account';
+        const live = loginLive(s);
+        if (live) { followed = true; pollLogin(s.phase === 'waiting' ? 3000 : 1500); }
+        const view = s?.phase === 'waiting' ? 'waiting ' + s.url : (s?.phase || 'idle') + (followed ? '+' : '');
+        if (view === shown) return;
+        shown = view;
+        K.clear(login);
+        if (s?.phase === 'waiting') { waitingView(s); return; }
+        if (live) {
+            login.append(box('info', s.phase === 'verifying'
+                ? 'Checking the code with Claude… This takes a few seconds.' : 'Starting the sign-in on the server…'));
+            if (s.phase === 'starting') login.append(stopButton());
+            return;
+        }
+        if (followed && s?.phase === 'done' && s.account_ready) {
+            d.account_ready = true; paintAccount();
+            login.append(box('ok', '✓ Signed in. AI search now uses this Claude account.'));
+            K.toast('Claude is signed in on this server');
+        } else if (followed && s?.phase === 'error') {
+            login.append(box('bad', 'Sign-in failed: ' + (s.error || 'unknown error')));
+        } else if (followed && s?.phase === 'cancelled') {
+            login.append(box('info', 'Sign-in stopped. The server’s Claude login is unchanged.'));
+        }
+        followed = false;
+        login.append(startButton(followed || s?.phase === 'error' ? 'Start a new sign-in'
+            : d.account_ready ? 'Sign in again…' : 'Sign in to Claude…'));
     };
     const paintAccount = () => {
         const account = provider.value === 'claude_account';

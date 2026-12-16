@@ -144,6 +144,7 @@ button.chip { cursor: pointer; }
 .errbox { border: 1px solid var(--bad-edge); border-left-width: .3rem; background: rgba(248,81,73,.08); border-radius: .4rem; padding: .45rem .6rem; margin: .5rem 0; font-size: .85rem; overflow-wrap: anywhere; }
 .errbox.warn, .errbox.warning { border-color: var(--warn-edge); background: rgba(210,153,34,.08); }
 .errbox.info { border-color: var(--border); background: var(--surface2); }
+.errbox.ok { border-color: var(--ok-edge); background: rgba(63,185,80,.08); }
 .errhead { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .errbox pre { margin: .4rem 0 0; white-space: pre-wrap; font-size: .75rem; max-height: 8rem; overflow: auto; }
 .activity { margin: .5rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .8rem; }
