@@ -74,6 +74,18 @@ class NowPlayingTest(unittest.TestCase):
         self.assertIsNone(data["video"])
         self.assertTrue(data["token"])
 
+    def test_a_library_file_gets_its_local_cover(self):
+        """A local album MPD plays has no renderer cover: the status card (Now,
+        the cover page, the phone) names /qobuz/local/art for it."""
+        self.np.update(file="Rock/Can - Tago Mago/01 Paperhouse.flac", album_artist="Can",
+                       elapsed=12.0, duration=450.0)
+        with mock.patch.object(APP, "_upmpdcli_didl_meta", return_value={}), \
+             mock.patch.object(APP, "_loaded_album_art", return_value=""), \
+             mock.patch.dict(sys.modules, {"qobuz_web": object()}):
+            card = APP._upmpdcli_qconnect_status()
+        self.assertTrue(card["art"].startswith("/qobuz/local/art?file=Rock%2FCan"), card["art"])
+        self.assertEqual((card["elapsed"], card["duration"], card["qobuz_album"]), (12.0, 450.0, ""))
+
     def test_answers_at_once_when_the_token_is_stale(self):
         with self._card():
             first = self.client.get("/now").get_json()
