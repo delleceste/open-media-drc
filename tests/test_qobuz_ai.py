@@ -698,7 +698,7 @@ code = sys.stdin.readline().strip()
 print("Signing in\u2026", flush=True)
 if code == "goodCode123#state":
     print("Login successful.", flush=True); sys.exit(0)
-print("Couldn't log in: That code wasn't accepted.", flush=True)
+print("Login failed: Request failed with status code 400", flush=True)
 time.sleep(60)
 """
 
@@ -756,7 +756,7 @@ class ClaudeLoginTest(unittest.TestCase):
         self.post("code", {"code": "wrongCode456#state"})
         state = self.settled()
         self.assertEqual(state["phase"], "error")
-        self.assertIn("wasn't accepted", state["error"])
+        self.assertEqual(state["error"], "Login failed: Request failed with status code 400")
         self.assertFalse(state["running"])
         self.assertNotIn("wrongCode456", json.dumps(state))
 

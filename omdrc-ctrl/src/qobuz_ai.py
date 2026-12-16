@@ -168,6 +168,9 @@ _login_session = {"phase": "idle", "url": "", "error": "", "output": "", "starte
 _TERMINAL_CODES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-_]")
 _LOGIN_URL = re.compile(r"https://(?:[\w-]+\.)*(?:claude\.ai|claude\.com|anthropic\.com)/\S*oauth\S*")
 _LOGIN_CODE = re.compile(r"[A-Za-z0-9._~#/+=-]{8,4096}")
+# Versions word it differently: "Couldn't log in: ...", "Login failed: ...".
+_LOGIN_FAILED = re.compile(r"couldn't log in|login failed", re.I)
+_LOGIN_PROMPT = re.compile(r"^.*?paste code here if prompted\s*>\s*", re.I)
 
 
 def _login_running():
@@ -176,7 +179,9 @@ def _login_running():
 
 def _login_text(raw):
     text = _TERMINAL_CODES.sub("", raw).replace("\r\n", "\n").replace("\r", "\n")
-    return text.replace(_login_code, "[code]") if _login_code else text
+    text = text.replace(_login_code, "[code]") if _login_code else text
+    # The answer lands on the prompt's line: keep the answer, drop the prompt.
+    return "\n".join(_LOGIN_PROMPT.sub("", line) for line in text.split("\n"))
 
 
 def login_snapshot():
@@ -278,7 +283,7 @@ def _login_worker(process, master, session):
                 session["url"] = found.group(0).rstrip(".,;)")
                 if session["phase"] == "starting":
                     session["phase"] = "waiting"
-            if "couldn't log in" in text.lower() and failed_at is None:
+            if _LOGIN_FAILED.search(text) and failed_at is None:
                 failed_at = time.monotonic()
             _login_lock.notify_all()
     if process.poll() is None:
@@ -302,7 +307,7 @@ def _login_worker(process, master, session):
             session.update(phase="done", error="")
         else:
             lines = [line.strip() for line in session["output"].splitlines() if line.strip()]
-            detail = next((line for line in reversed(lines) if "couldn't log in" in line.lower()),
+            detail = next((line for line in reversed(lines) if _LOGIN_FAILED.search(line)),
                           lines[-1] if lines else "")
             session.update(phase="error", error=session["error"] or detail
                            or f"Claude Code sign-in exited with status {returncode}.")
