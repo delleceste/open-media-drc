@@ -51,7 +51,7 @@ cartridge question worth looking at; a wandering one is the recording.
 ## The track
 
 - **Cover**: upright, it takes a third of the screen. ⛶ opens it full screen.
-- **Seek ring**: a first touch on the cover brings up a thin ring (12 o'clock is the start of the track). A slide that starts *on* the ring seeks, so a stray touch never moves the music.
+- **Seek ring**: a first touch on the cover brings up a thin ring (12 o'clock is the start of the track). A slide that starts *on* the ring seeks, so a stray touch never moves the music. Untouched, it goes away after 10 s, or 5 s after a seek. A local album without a cover shows ♪ there, and a tap on it brings up the ring. In landscape, the seek slider under the title stays for 15 s.
 - **Format line**: the album, label, year and the stream's resolution (24/96…).
 - **Album details**: the booklet, performers and engineers, release data, Wikipedia links and review searches. You can also mark the album as awarded or rate it there.
 - **♡ Favorites** files the album into a [Library folder](qobuz.md#favourites-folders-qobuz-doesnt-have).

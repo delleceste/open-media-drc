@@ -212,7 +212,9 @@ details summary { cursor: pointer; padding: .4rem 0; color: var(--muted); font-s
 .now-track { display: flex; gap: .7rem; align-items: center; min-height: 3rem; }
 .now-art { position: relative; width: 3rem; height: 3rem; border-radius: .4rem; overflow: hidden; background: var(--surface2); flex: 0 0 auto; }
 .now-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.now-art.empty { display: none; }
+.now-art.empty:not(.seekable) { display: none; }
+/* no cover, but a track to seek in (a local album without art): a placeholder holds the ring */
+.now-art.empty::after { content: '♪'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: var(--border); }
 .now-partist, .now-palbum { display: none; }   /* upright only: the details one per line */
 /* the seek ring over the big cover (upright; pages/now.js) */
 .seek-zone { touch-action: none; cursor: pointer; }
@@ -638,7 +640,7 @@ input[type=range] { accent-color: var(--accent); }
         grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "art meta" "art led" "time time"; gap: .3rem .8rem; align-items: start; }
     .now-prog { display: none; }
     .now.cover-big .now-track { grid-template-columns: minmax(0, 1fr); grid-template-areas: "meta" "led" "time"; }
-    .now-art, .now-art.empty { display: block; grid-area: art; width: var(--np-art); height: var(--np-art); border-radius: .6rem; }
+    .now-art, .now-art.empty, .now-art.empty:not(.seekable) { display: block; grid-area: art; width: var(--np-art); height: var(--np-art); border-radius: .6rem; }
     .now-art.empty::after { content: '♪'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 4rem; color: var(--border); }
     .now-meta { grid-area: meta; display: flex; flex-direction: column; gap: .25rem; }
     .now-title { font-size: 1.3rem; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }

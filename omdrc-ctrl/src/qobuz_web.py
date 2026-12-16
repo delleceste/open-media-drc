@@ -918,9 +918,33 @@ def local_play():
                 or t["file"].startswith("/") or ".." in t["file"].split("/") for t in tracks)):
             return jsonify({"ok": False, "error": "invalid local album"}), 400
         queued = mpd_library.queue(str(body.get("album_id", "")), body.get("mode", "replace"), tracks)
-        return jsonify({"ok": True, "queued": queued})
+        return jsonify({"ok": True, "queued": queued, "remembered": _remember_local(body, tracks)})
     except mpd_library.MPDError as error:
         return jsonify({"ok": False, "error": str(error)}), 503
+
+
+def _remember_local(body: dict, tracks: list[dict]) -> bool:
+    """A local album played: into Recent with the Qobuz ones (PlayedAlbums)."""
+    album = body.get("album")
+    if not isinstance(album, dict):
+        return False
+    text = lambda v: v.strip()[:500] if isinstance(v, str) else ""
+    image = text(album.get("image"))
+    year = album.get("year")
+    card = {
+        "id": text(album.get("id")) or text(body.get("album_id")),
+        "title": text(album.get("title")), "artist": text(album.get("artist")),
+        "year": str(year)[:4] if isinstance(year, (str, int)) and str(year)[:4].isdigit() else None,
+        # only our own cover URL (mpd_library.search), less a page's retry mark
+        "image": re.sub(r"&_retry=\d+", "", image) if image.startswith("/qobuz/local/art?") else "",
+        "tracks": [{"file": t["file"], "title": text(t.get("title")),
+                    "duration": int(t["duration"]) if isinstance(t.get("duration"), (int, float)) else 0}
+                   for t in tracks[:1000]],
+    }
+    try:
+        return played().record_local(card)
+    except Exception:                          # noqa: BLE001 - never fails the play
+        return False
 
 
 def _library_root() -> str | None:
@@ -1192,6 +1216,8 @@ def played_albums():
     limit = request.args.get("limit", "50")
     albums = played().recent(int(limit) if limit.isdigit() else 50, (request.args.get("q") or "")[:200])
     for card in albums:                  # the user's own awards too (see AwardedAlbums)
+        if card.get("source") == "local":  # its dr14.txt as it is now, as the local search reads it
+            card["dr"] = mpd_library._dr14_average(card["tracks"][0]["file"]) if card["tracks"] else None
         if "awards" in card:
             card["awards"] = awarded().merged(card["id"], card["awards"])
         card["rating"] = awarded().rating(card["id"])

@@ -19,9 +19,11 @@ import os
 import platform
 import re
 import struct
+import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import json
 import wave
@@ -226,9 +228,23 @@ def player():
         "date": song.get("date", ""),
         "label": song.get("label", ""),
         "file": song.get("file", ""),
+        "art": _local_art(song),
         # what MPD decodes, "rate:bits:channels" ("96000:24:2"), while playing
         "audio": st.get("audio", ""),
     })
+
+
+def _local_art(song: dict) -> str:
+    """The cover of a library file (not a stream): the same /qobuz/local/art
+    the local search results and Now playing use, the folder's or the file's
+    art, else the album's on Qobuz.  A Qobuz stream's cover the page looks up
+    by its track id instead."""
+    file = song.get("file", "")
+    if not file or "://" in file or file.startswith("/") or "qobuz_web" not in sys.modules:
+        return ""
+    return "/qobuz/local/art?" + urllib.parse.urlencode({
+        "file": file, "artist": song.get("albumartist") or song.get("artist", ""),
+        "album": song.get("album", "")})
 
 
 # ── click-track calibration ────────────────────────────────────────────────────

@@ -1094,7 +1094,7 @@ P.queueSeek = seconds => {
     P.stepSeekPending = { seconds, songid };
     P.flushStepSeek();
 };
-const SEEK_SLIDER_MS = 8000;   // the slider's knob stays this long after the last touch
+const SEEK_SLIDER_MS = 15000;  // the slider's knob stays this long after the last touch
 P.showSeekSlider = () => {
     if (K.portrait() || !P.ringUsable()) return;
     P.seekSliderTrack = P.seekTrackKey();
@@ -1162,9 +1162,11 @@ P.paintTime = () => {
     if (!b || !Number.isFinite(b.elapsed) || !Number.isFinite(b.duration) || b.duration <= 0) {
         P.hideSeekSlider();
         P.seekSlider.disabled = true;
+        P.artBox.classList.remove('seekable');
         P.time.textContent = ''; P.prog.style.width = '0%'; return;
     }
     P.seekSlider.disabled = false;
+    P.artBox.classList.add('seekable');      // an empty cover box still shows, for the ring (kiosk.css)
     const e = P.elapsedNow();
     if (P.ring.shown && !P.ring.el.classList.contains('active')) P.ring.paint(e / b.duration);
     if (!P.seekDragging) {

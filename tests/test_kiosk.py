@@ -461,6 +461,21 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual(self.ask(state="stop")[0]["audio"], "")
         self.assertEqual([c.split(": ", 1)[1] for c in mpd.log], ["status", "currentsong"])
 
+    def test_a_stream_has_no_art_a_library_file_its_local_cover(self):
+        """A Qobuz stream's cover the page finds by track id; a library file's
+        comes from /qobuz/local/art, as in the local search results."""
+        import kiosk
+        self.assertEqual(self.ask()[0]["art"], "")
+        song = {"file": "Rock/Can - Tago Mago/01 Paperhouse.flac", "artist": "Can",
+                "albumartist": "The Can", "album": "Tago Mago"}
+        with patch.dict(sys.modules, {"qobuz_web": object()}):
+            art = kiosk._local_art(song)
+            self.assertEqual(kiosk._local_art({"file": "/abs/x.flac"}), "")
+        self.assertTrue(art.startswith("/qobuz/local/art?"))
+        self.assertIn("file=Rock%2FCan+-+Tago+Mago%2F01+Paperhouse.flac", art)
+        self.assertIn("artist=The+Can", art)
+        self.assertIn("album=Tago+Mago", art)
+
     def test_queue_edits_use_ids_and_remove_album_beyond_display_limit(self):
         import kiosk
         from unittest.mock import MagicMock, patch

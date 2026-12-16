@@ -54,7 +54,8 @@ back.
 appear among the Qobuz results, marked ⌂, with their DR, and play through
 the same queue. MPD local entries do not carry label metadata, so a label filter
 shows only matching Qobuz albums. Local covers require the indexed music files
-to be mounted and readable.
+to be mounted and readable. A folder or file without art gets the album's
+cover from Qobuz when one is found, on Now playing and in the player too.
 
 ## The views
 
@@ -64,7 +65,7 @@ searches the selected view**, each view with its own text.
 | | | | |
 |---|---|---|---|
 | <img src="../screenshots/qobuz-history.webp" alt="History"> | <img src="../screenshots/qobuz-discover.webp" alt="Discover"> | <img src="../screenshots/qobuz-awarded.webp" alt="Awarded"> | <img src="../screenshots/qobuz-favorites.webp" alt="Favourites"> |
-| **History**: albums played from here, newest first; the box filters them as you type | **Discover**: Qobuz's new releases by genre, as a list or a cover grid | **Awarded**: every album met with an award, plus the ones you marked; the box also matches award names (*gramophone*) | **Favourites**: your Qobuz library in folders; the box searches every folder |
+| **History**: albums played from here, local (⌂) ones included, newest first; the box filters them as you type | **Discover**: Qobuz's new releases by genre, as a list or a cover grid | **Awarded**: every album met with an award, plus the ones you marked; the box also matches award names (*gramophone*) | **Favourites**: your Qobuz library in folders; the box searches every folder |
 
 - **Results** is the catalogue search above, with its filters.
 - **Discover's Filters** pick labels, awarded only and Hi-Res. With a label ticked, Discover reads **that label's own catalogue**, newest first. Qobuz's new-releases list ends a few hundred albums back and holds only a handful of any one label. Discover has no search box: for words, search in Results with *Newest first*.

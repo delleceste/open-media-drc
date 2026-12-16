@@ -11,7 +11,7 @@
  * the knob round it (it stops at the start and the end, it never jumps across) and
  * lifting the finger seeks there; the knob first jumps to where the finger lands,
  * so a touch on the ring at any point, slid or not, seeks to that point.
- * Untouched, the ring goes away by itself after a few seconds. flash() shows it for a moment and fades it out, so the user knows it
+ * Untouched, the ring goes away by itself after ten seconds (five after a seek). flash() shows it for a moment and fades it out, so the user knows it
  * is there.
  *
  *   new K.SeekRing(box, { usable(), elapsed(), duration(), seek(seconds) })
@@ -29,7 +29,8 @@
 const h = K.h;
 const RING_R = 44;            // in the ring's 100 x 100 viewBox
 const RING_GRAB = 0.11;       // how far off the ring a slide may start, as a share of the cover's width
-const RING_IDLE_MS = 4000;    // the ring goes away this long after the last touch
+const RING_IDLE_MS = 10000;   // the ring goes away this long after the last touch
+const RING_SEEKED_MS = 5000;  // and this long after a slide on it seeks
 const STEP_IDLE_MS = 8000;    // << / >> taps this close together keep seeking from where they got to
 const RING_C = 2 * Math.PI * RING_R;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -122,7 +123,7 @@ K.SeekRing = class {
         const interval = previous ? now - previous.at : 0;
         const amount = repeat ? 5 * Math.max(1, Math.min(8, 600 / Math.max(75, interval))) : 5;
         this.taps = { direction, songid, at: now, count: repeat ? previous.count + 1 : 1 };
-        this.show(); this.hideLater(STEP_IDLE_MS);
+        this.show(); this.hideLater(Math.max(STEP_IDLE_MS, RING_IDLE_MS));
         return K.clamp(this.o.elapsed() + direction * amount, 0, Math.max(0, this.o.duration() - 1));
     }
 
@@ -226,8 +227,9 @@ K.SeekRing = class {
             this.el.classList.remove('active');
             if (d.cover) {
                 if (!d.moved) {   // a tap: reveal the ring, or put an already-shown one away
+                    // onTap answers false when it has nothing to open (no cover): the ring then
                     if (d.wasShown) this.hide();
-                    else if (this.o.onTap) this.o.onTap();
+                    else if (this.o.onTap && this.o.onTap() !== false) {}
                     else if (this.o.usable()) { this.show(); this.hideLater(RING_IDLE_MS); }
                 } else if (d.scroll) this.o.onScrollEnd && this.o.onScrollEnd(performance.now() - d.lastT < 80 ? d.v : 0);
                 else if (e.type === 'pointerup' && d.dy > 40) this.o.onMinimize && this.o.onMinimize();
@@ -236,7 +238,7 @@ K.SeekRing = class {
             }
             if (e.type === 'pointerup') this.o.seek(d.f * this.o.duration());
             else this.paint(this.frac());              // cancelled: the knob goes back
-            this.hideLater(1200);
+            this.hideLater(RING_SEEKED_MS);
         };
         box.addEventListener('pointerup', end);
         box.addEventListener('pointercancel', end);
@@ -246,6 +248,7 @@ K.SeekRing = class {
 // The cover full screen (a tap on the cover of now.js, qobuz.js: their SeekRing's
 // onTap), with its own seek ring; a top-right "Close" button, or a swipe up, closes it.
 //   K.coverOpener(() => src, o, getMeta)   -> a function that opens it, if there is a cover
+//                                            (false when there is none)
 //   K.openCoverMax(src, { usable(), elapsed(), duration(), seek(seconds) }, meta)
 // `getMeta`/`meta` is optional: { title, facts, albumId, transport: { playing(), action(name) } }.
 // `albumId` looks up the facts line (label, year) itself when the caller does not
@@ -254,7 +257,12 @@ K.SeekRing = class {
 // `live()`, asked again every half second while open, follows the player:
 // { title, artist, album, albumId, chips: [{ text, cls, color }] } (the track, its
 // artist, the album; the label and year come from albumId; chips: format, DRC).
-K.coverOpener = (getSrc, o, getMeta) => () => { const src = getSrc(); if (src) K.openCoverMax(src, o, getMeta ? getMeta() : {}); };
+K.coverOpener = (getSrc, o, getMeta) => () => {
+    const src = getSrc();
+    if (!src) return false;
+    K.openCoverMax(src, o, getMeta ? getMeta() : {});
+    return true;
+};
 
 K.openCoverMax = (src, o, meta = {}) => {
     let closed = false;

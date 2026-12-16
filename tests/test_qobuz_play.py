@@ -373,6 +373,28 @@ class PlayedTest(unittest.TestCase):
         self.assertEqual(store.matching("bruckner mahler"), [])
         self.assertEqual(len(store.matching("")), 1)
 
+    def test_a_local_album_goes_into_recent_but_is_no_qobuz_candidate(self):
+        store = qs.PlayedAlbums(self.path)
+        store.record(raw_album(), [])
+        local = {"id": "local:abc", "title": "Tago Mago", "artist": "Can", "year": "1971",
+                 "image": "/qobuz/local/art?file=x", "tracks": [{"file": "Can/01.flac", "title": "Paperhouse", "duration": 450}],
+                 "dr": 12}
+        self.assertTrue(store.record_local(local))
+        self.assertTrue(store.record_local(local))
+        self.assertFalse(store.record_local({**local, "id": "a1"}))        # not a local id
+        self.assertFalse(store.record_local({**local, "tracks": []}))
+        recent = qs.PlayedAlbums(self.path).recent()
+        self.assertEqual([c["id"] for c in recent], ["local:abc", "a1"])
+        card = recent[0]
+        self.assertEqual((card["source"], card["title"], card["artist"], card["played"], card["track_count"]),
+                         ("local", "Tago Mago", "Can", 2, 1))
+        self.assertEqual(card["image_large"], "/qobuz/local/art?file=x")
+        self.assertNotIn("dr", card)                    # read afresh by /qobuz/played
+        self.assertEqual([c["id"] for c in store.recent(text="tago")], ["local:abc"])
+        self.assertEqual([i["id"] for i in store.matching("")], ["a1"])
+        self.assertTrue(store.hide("local:abc"))
+        self.assertEqual([c["id"] for c in store.recent()], ["a1"])
+
     def test_an_unwritable_file_is_not_an_error(self):
         store = qs.PlayedAlbums("/nonexistent-dir/x/played.json")
         with patch("os.makedirs", side_effect=OSError("read-only")):
@@ -438,6 +460,26 @@ class PlayRouteTest(OpenHomeCase):
 
     def play(self, **body):
         return self.client.post("/qobuz/play", json=body)
+
+    def test_a_local_album_played_is_remembered_in_recent(self):
+        store = qs.PlayedAlbums(self.tmp.name + "/played.json")
+        tracks = [{"file": "Can/Tago Mago/01.flac", "title": "Paperhouse", "duration": 450}]
+        album = {"id": "local:abc", "title": "Tago Mago", "artist": "Can", "year": "1971",
+                 "image": "/qobuz/local/art?file=Can%2F01.flac&_retry=123", "evil": "x"}
+        with patch.object(qobuz_web, "played", return_value=store), \
+             patch.object(qobuz_web.mpd_library, "queue", return_value=1) as queue:
+            data = self.client.post("/qobuz/local/play", json={
+                "album_id": "local:abc", "mode": "replace", "tracks": tracks, "album": album}).get_json()
+            self.assertTrue(data["ok"], data)
+            self.assertTrue(data["remembered"])
+            queue.assert_called_once()
+            old = self.client.post("/qobuz/local/play", json={
+                "album_id": "local:abc", "mode": "append", "tracks": tracks}).get_json()
+            self.assertFalse(old["remembered"])      # an older page sends no card: played all the same
+        item = json.loads(Path(store.path).read_text())["albums"][0]["item"]
+        self.assertEqual(item, {"id": "local:abc", "title": "Tago Mago", "artist": "Can", "year": "1971",
+                                "image": "/qobuz/local/art?file=Can%2F01.flac", "tracks": tracks,
+                                "source": "local"})
 
     def test_replace_queues_streamable_tracks_and_plays_the_first(self):
         self.fake.tracks = [(99, "http://old", "m")]

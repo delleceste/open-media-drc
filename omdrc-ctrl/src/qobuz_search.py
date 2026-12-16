@@ -419,6 +419,22 @@ _KEEP = ("id", "title", "version", "artist", "composer", "label", "genre",
          "awards")
 
 
+# what a played local album keeps (mpd_library.search's card)
+_KEEP_LOCAL = ("id", "title", "artist", "year", "image", "tracks")
+
+
+def _local(entry: dict) -> bool:
+    return entry["item"].get("source") == "local"
+
+
+def _local_card(item: dict) -> dict:
+    tracks = item.get("tracks") or []
+    return {"id": str(item.get("id", "")), "source": "local", "title": item.get("title") or "",
+            "artist": item.get("artist") or "", "year": item.get("year"), "label": "",
+            "image": item.get("image") or "", "image_large": item.get("image") or "",
+            "streamable": True, "tracks": tracks, "track_count": len(tracks)}
+
+
 class PlayedAlbums:
     """The albums played from the search, newest first, kept in a JSON file.
 
@@ -460,6 +476,24 @@ class PlayedAlbums:
                 "last": when or dt.datetime.now().astimezone().isoformat(timespec="seconds"),
             }
             # (played again, a hidden album is back in the list: the entry is new)
+            entries[:] = [entry] + [e for e in entries if e is not old][:self.limit - 1]
+            return self._save(entries)
+
+    def record_local(self, card: dict, when: str | None = None) -> bool:
+        """Put an album of the local collection at the head of the list: its
+        card as the local search gave it (id "local:...", title, artist, year,
+        image, tracks), enough to show it and to play it again."""
+        album_id = str(card.get("id", ""))
+        if not album_id.startswith("local:") or not card.get("tracks") or not self.limit:
+            return False
+        item = {k: card[k] for k in _KEEP_LOCAL if k in card}
+        item["source"] = "local"
+        with self._lock:
+            entries = self._load()
+            old = next((e for e in entries if str(e["item"].get("id")) == album_id), None)
+            entry = {"item": item, "performers": [],
+                     "count": (old or {}).get("count", 0) + 1,
+                     "last": when or dt.datetime.now().astimezone().isoformat(timespec="seconds")}
             entries[:] = [entry] + [e for e in entries if e is not old][:self.limit - 1]
             return self._save(entries)
 
@@ -505,6 +539,10 @@ class PlayedAlbums:
     @staticmethod
     def _has(entry: dict, words: list[str]) -> bool:
         """Every word in the album's title, artist, composer, label or performers."""
+        if _local(entry):
+            item = entry["item"]
+            haystack = _fold(f"{item.get('title') or ''} {item.get('artist') or ''}")
+            return all(word in haystack for word in words)
         card = album_card(entry["item"])
         haystack = _fold(" ".join([card["title"], card["version"], card["artist"],
                                    card["composer"], card["label"]]
@@ -517,7 +555,8 @@ class PlayedAlbums:
         words = _fold(text).split()
         with self._lock:
             entries = list(self._load())
-        return [entry["item"] for entry in entries if self._has(entry, words)]
+        # (a local album is no Qobuz search candidate: the local search finds it)
+        return [entry["item"] for entry in entries if not _local(entry) and self._has(entry, words)]
 
     def recent(self, limit: int = 50, text: str = "") -> list[dict]:
         """The albums of the "played recently" list, newest first; with `text`,
@@ -528,6 +567,11 @@ class PlayedAlbums:
                        if not e.get("hidden") and self._has(e, words)][:limit]
         out = []
         for entry in entries:
+            if _local(entry):
+                card = _local_card(entry["item"])
+                card.update(played=entry.get("count", 1), last_played=entry.get("last", ""), performers=[])
+                out.append(card)
+                continue
             card = album_card(entry["item"])
             if "awards" in entry["item"]:        # entries from before awards were kept: the kiosk asks
                 card["awards"] = album_awards(entry["item"])

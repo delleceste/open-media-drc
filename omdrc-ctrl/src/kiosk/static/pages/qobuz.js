@@ -2573,8 +2573,8 @@ P.tileMenu = (c, where, tile, anchor = null) => {
         item('+', 'Add to the queue', () => P.play(c, 'append'), off),
         c.source === 'local' ? null : item('♡', 'Save in Qobuz Library', () => K.saveQobuzFavorite(c)),
         c.source === 'local' ? null : item(K.tIcon('bookmark'), 'Review later', () => K.review.add(c)),
-        c.source === 'local' ? null : where === 'recent' ? item('−', 'Remove from Recent', () => P.hideRecent(c, tile))
-        : c.lowered ? item('↺', `Restore (lowered ${c.lowered.kind}: ${c.lowered.name})`, () => P.restore(c.lowered))
+        where === 'recent' ? item('−', 'Remove from Recent', () => P.hideRecent(c, tile))
+        : c.source === 'local' ? null : c.lowered ? item('↺', `Restore (lowered ${c.lowered.kind}: ${c.lowered.name})`, () => P.restore(c.lowered))
         : item('−', 'Remove (lower it)', () => P.lower(c, tile)));
     document.body.append(menu);
     tile.classList.add('menu-open');
@@ -2673,9 +2673,12 @@ P.toggleTracks = async (c, row, box, keep = false) => {
 P.play = async (c, mode, track = null) => {
     if (c.source === 'local') {
         const busy = K.busy(mode === 'append' ? `Adding “${c.title}”…` : `Queueing “${c.title}”…`);
-        const d = await K.api('/qobuz/local/play', { json: { album_id: c.id, mode, tracks: c.tracks }, timeout: 90000 });
+        // the card too: the album goes into Recent like a Qobuz one
+        const album = { id: c.id, title: c.title, artist: c.artist, year: c.year, image: c.image };
+        const d = await K.api('/qobuz/local/play', { json: { album_id: c.id, mode, tracks: c.tracks, album }, timeout: 90000 });
         busy.done();
         if (!d.ok) { K.toast(d.error || 'could not queue the album', 'error'); return; }
+        if (d.remembered) { c.played = (c.played || 0) + 1; if (P.view() === 'recent') P.recent(); }
         K.toast(mode === 'append' ? `Added ${d.queued} tracks to the queue` : `Playing — ${d.queued} tracks queued`, 'ok', mode !== 'append');
         P.playerPoll.now(); return;
     }
@@ -3147,11 +3150,21 @@ P.refreshPlayer = async () => {
     else if (P.fullEl) P.markQueue();
 };
 
+// covers that failed to load (a library album with none, found nowhere): ♪ instead,
+// not asked again at every poll, and a tap on it brings up the ring, not an empty cover
+const badCovers = new Set();
 const setCover = (box, src) => {
+    if (badCovers.has(src)) src = '';
     if (box.dataset.src === src) return;
     box.dataset.src = src;
+    const none = () => h('span', { class: 'qz-nocover' }, '♪');
     [...box.children].forEach(c => { if (!c.classList.contains('seek-ring')) c.remove(); });   // the ring stays
-    box.prepend(src ? h('img', { src, alt: '' }) : h('span', { class: 'qz-nocover' }, '♪'));
+    box.prepend(src ? h('img', { src, alt: '', onerror: e => {
+        badCovers.add(src);
+        if (box.dataset.src !== src) return;
+        box.dataset.src = '';
+        e.target.replaceWith(none());
+    } }) : none());
 };
 
 P.paintViews = () => {
@@ -3174,7 +3187,8 @@ P.paintViews = () => {
             v.toggle.dataset.icon = playing ? 'pause' : 'play';
             K.clear(v.toggle).append(K.tIcon(v.toggle.dataset.icon));
         }
-        setCover(v.cover, album ? (v.full ? album.image_large || album.image : album.image || album.image_large) : '');
+        // a Qobuz track's album cover, or a library file's own (/k/api/player's art)
+        setCover(v.cover, album ? (v.full ? album.image_large || album.image : album.image || album.image_large) : (d && d.art) || '');
         if (!v.full) K.cover.tintStrips(v.cover.dataset.src);
         if (v.full) {
             v.infoBtn.hidden = !(album && album.id);
