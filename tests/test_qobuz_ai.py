@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 import urllib.error
@@ -685,6 +686,99 @@ class ClaudeAccountTest(unittest.TestCase):
                     with self.assertRaisesRegex(ai.AIError, "Sign in"):
                         ai.recommend(root, object(), "Beethoven", {})
                     api.assert_not_called()
+
+
+FAKE_LOGIN = """#!/usr/bin/env python3
+import sys, time
+print("Opening browser to sign in\u2026", flush=True)
+print("If the browser didn't open, visit:", flush=True)
+print("\\x1b]8;;https://claude.ai/oauth/authorize?z-abc\\x07\\x1b[94mhttps://claude.ai/oauth/authorize?z-abc\\x1b[39m\\x1b]8;;\\x07", flush=True)
+sys.stdout.write("Paste code here if prompted > "); sys.stdout.flush()
+code = sys.stdin.readline().strip()
+print("Signing in\u2026", flush=True)
+if code == "goodCode123#state":
+    print("Login successful.", flush=True); sys.exit(0)
+print("Couldn't log in: That code wasn't accepted.", flush=True)
+time.sleep(60)
+"""
+
+
+class ClaudeLoginTest(unittest.TestCase):
+    """`claude auth login` driven through its terminal, with a stand-in CLI."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        cli = Path(self.temp.name) / "claude"
+        cli.write_text(FAKE_LOGIN)
+        cli.chmod(0o755)
+        self.signed_in = False
+        for name, value in (("_claude_binary", lambda: str(cli)),
+                            ("account_ready", lambda: self.signed_in)):
+            patcher = patch.object(ai, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        ai._login_session = {"phase": "idle", "url": "", "error": "", "output": "", "started_at": None}
+        ai._login_process = ai._login_master = None
+        self.addCleanup(ai.login_cancel)
+        app = Flask(__name__)
+        app.register_blueprint(web.bp)
+        self.client = app.test_client()
+        patcher = patch.object(web, "_settings", lambda: qs.Settings())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def settled(self):
+        for _ in range(100):
+            state = ai.login_snapshot()
+            if state["phase"] not in ("starting", "waiting", "verifying"):
+                return state
+            time.sleep(0.1)
+        self.fail("sign-in did not settle")
+
+    def post(self, action, body=None):
+        return self.client.post(f"/qobuz/ai/login/{action}", json=body or {}, headers={"X-Qobuz-AI": "1"})
+
+    def test_url_is_shown_and_the_pasted_code_completes_the_sign_in(self):
+        started = self.post("start").get_json()
+        self.assertEqual(started["phase"], "waiting")
+        self.assertEqual(started["url"], "https://claude.ai/oauth/authorize?z-abc")
+        self.signed_in = True       # what `claude auth status` reports afterwards
+        self.assertEqual(self.post("code", {"code": " goodCode123#state\n"}).get_json()["phase"], "verifying")
+        state = self.settled()
+        self.assertEqual(state["phase"], "done")
+        self.assertTrue(state["account_ready"])
+        self.assertNotIn("goodCode123", json.dumps(state))
+        self.assertNotIn("goodCode123", ai._login_session["output"])
+
+    def test_a_refused_code_reports_why_and_ends_the_login(self):
+        self.post("start")
+        self.post("code", {"code": "wrongCode456#state"})
+        state = self.settled()
+        self.assertEqual(state["phase"], "error")
+        self.assertIn("wasn't accepted", state["error"])
+        self.assertFalse(state["running"])
+        self.assertNotIn("wrongCode456", json.dumps(state))
+
+    def test_cancel_stops_the_waiting_login(self):
+        self.assertEqual(self.post("start").get_json()["phase"], "waiting")
+        self.post("cancel")
+        state = self.settled()
+        self.assertEqual(state["phase"], "cancelled")
+        self.assertFalse(state["running"])
+
+    def test_mutations_need_the_app_header_and_a_plausible_code(self):
+        self.assertEqual(self.client.post("/qobuz/ai/login/start", json={}).status_code, 403)
+        self.assertEqual(self.client.post("/qobuz/ai/login/start", json={},
+                         headers={"X-Qobuz-AI": "1", "Origin": "https://other.example"}).status_code, 403)
+        self.assertEqual(self.post("code", {"code": "goodCode123#state"}).status_code, 400)   # nothing waiting
+        self.post("start")
+        self.assertEqual(self.post("code", {"code": "a b"}).status_code, 400)
+        self.assertEqual(self.post("code", {"code": ["x"]}).status_code, 400)
+        self.assertEqual(self.post("bogus").status_code, 404)
+        response = self.client.get("/qobuz/ai/login")
+        self.assertEqual(response.get_json()["phase"], "waiting")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
 
 
 if __name__ == "__main__":

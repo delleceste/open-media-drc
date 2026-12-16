@@ -7,15 +7,19 @@ from the provider's web search, and selected releases are checked once more.
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
 import json
 import os
 import re
 from pathlib import Path
+import select
 import shutil
 import signal
 from string import Template
+import struct
 import subprocess
 import tempfile
+import termios
 import threading
 import time
 import urllib.error
@@ -143,6 +147,197 @@ def account_ready():
                 pass
         _account_status = (time.monotonic(), ready)
         return ready
+
+
+# ── Claude account sign-in from the panel ──────────────────────────────────
+# The same shape as qobuzconnect2mpd's `-L` bootstrap in app.py: one
+# long-lived process, a worker thread collecting its output, and a session the
+# UI polls.  `claude auth login` prints a claude.ai sign-in URL and then waits
+# at "Paste code here if prompted >".  A phone cannot reach the CLI's localhost
+# callback, so claude.ai shows the code instead; the UI sends it here and it is
+# typed into the waiting CLI.  The login only runs in a terminal, hence the pty.
+# Claude Code stores the resulting credentials itself; the code is one-time and
+# is never kept or echoed back.
+LOGIN_URL_TIMEOUT = 45          # the CLI prints its URL within a second or two
+LOGIN_TIMEOUT = 600             # the whole sign-in, from start to pasted code
+_login_lock = threading.Condition()
+_login_process = None
+_login_master = None            # the pty master the CLI reads its code from
+_login_code = ""                # the pasted code, only to redact its echo
+_login_session = {"phase": "idle", "url": "", "error": "", "output": "", "started_at": None}
+_TERMINAL_CODES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-_]")
+_LOGIN_URL = re.compile(r"https://(?:[\w-]+\.)*(?:claude\.ai|claude\.com|anthropic\.com)/\S*oauth\S*")
+_LOGIN_CODE = re.compile(r"[A-Za-z0-9._~#/+=-]{8,4096}")
+
+
+def _login_running():
+    return _login_process is not None and _login_process.poll() is None
+
+
+def _login_text(raw):
+    text = _TERMINAL_CODES.sub("", raw).replace("\r\n", "\n").replace("\r", "\n")
+    return text.replace(_login_code, "[code]") if _login_code else text
+
+
+def login_snapshot():
+    with _login_lock:
+        state = dict(_login_session)
+        running = _login_running()
+    lines = [line.strip() for line in state["output"].splitlines() if line.strip()]
+    return {"phase": state["phase"], "url": state["url"], "error": state["error"],
+            "running": running, "started_at": state["started_at"],
+            "detail": lines[-1] if lines else "", "account_ready": account_ready()}
+
+
+def login_start():
+    """Start `claude auth login` and wait until it has printed its URL."""
+    global _login_process, _login_master, _login_code, _login_session
+    binary = _claude_binary()
+    if not binary:
+        raise AIError("Claude Code is not installed for the web service user.")
+    with _login_lock:
+        if _login_session["phase"] in ("starting", "waiting", "verifying") or _login_running():
+            active = True
+        else:
+            active = False
+            _login_process, _login_master, _login_code = None, None, ""
+            _login_session = {"phase": "starting", "url": "", "error": "", "output": "",
+                              "started_at": int(time.time())}
+            session = _login_session
+    if active:
+        return login_snapshot()
+    env = _account_environment()
+    # Never open a browser on the box's own desktop: the sign-in happens on
+    # the device showing the panel.
+    env.update(BROWSER="false", NO_COLOR="1")
+    for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+        env.pop(name, None)
+    master = slave = None
+    try:
+        master, slave = os.openpty()
+        # Wide enough that the URL is never wrapped onto two lines.
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 1000, 0, 0))
+        process = subprocess.Popen([binary, "auth", "login", "--claudeai"],
+                                   stdin=slave, stdout=slave, stderr=slave, cwd="/tmp",
+                                   env=env, start_new_session=True, close_fds=True)
+    except OSError as error:
+        for fd in (master, slave):
+            if fd is not None:
+                os.close(fd)
+        with _login_lock:
+            session.update(phase="error", error=f"Could not start Claude Code: {error}")
+            _login_lock.notify_all()
+        return login_snapshot()
+    os.close(slave)
+    with _login_lock:
+        _login_process, _login_master = process, master
+        if session["phase"] == "cancelled":     # cancelled while it was starting
+            process.terminate()
+    threading.Thread(target=_login_worker, args=(process, master, session),
+                     name="claude-login", daemon=True).start()
+    deadline = time.monotonic() + LOGIN_URL_TIMEOUT
+    with _login_lock:
+        while session["phase"] == "starting" and time.monotonic() < deadline:
+            _login_lock.wait(timeout=min(0.5, max(0.0, deadline - time.monotonic())))
+        if session["phase"] == "starting":
+            session.update(phase="error", error=f"Claude Code printed no sign-in URL within {LOGIN_URL_TIMEOUT}s.")
+            if _login_running():
+                process.terminate()
+    return login_snapshot()
+
+
+def _login_worker(process, master, session):
+    """Collect the CLI's output until it exits, then settle its session."""
+    global _account_status, _login_master
+    raw, failed_at = "", None
+    deadline = time.monotonic() + LOGIN_TIMEOUT
+    while True:
+        if time.monotonic() > deadline:
+            with _login_lock:
+                session["error"] = f"Sign-in not completed within {LOGIN_TIMEOUT // 60} minutes."
+            break
+        if failed_at and time.monotonic() - failed_at > 5:
+            break           # it said why and then lingered; that is enough
+        try:
+            ready, _, _ = select.select([master], [], [], 0.5)
+            data = os.read(master, 4096) if ready else None
+        except OSError:     # EIO: the CLI exited and closed its terminal
+            break
+        if data == b"":
+            break
+        if data is None:
+            if process.poll() is not None:
+                break
+            continue
+        raw = (raw + data.decode("utf-8", "replace"))[-65536:]
+        with _login_lock:
+            text = _login_text(raw)
+            session["output"] = text
+            found = _LOGIN_URL.search(text)
+            if found and not session["url"]:
+                session["url"] = found.group(0).rstrip(".,;)")
+                if session["phase"] == "starting":
+                    session["phase"] = "waiting"
+            if "couldn't log in" in text.lower() and failed_at is None:
+                failed_at = time.monotonic()
+            _login_lock.notify_all()
+    if process.poll() is None:
+        process.terminate()
+    try:
+        returncode = process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        returncode = process.wait()
+    with _login_lock:
+        if _login_process is process:
+            _login_master = None
+        os.close(master)
+    with _account_lock:
+        _account_status = (0.0, False)      # re-ask `claude auth status` now
+    ready = account_ready()
+    with _login_lock:
+        if session["phase"] == "cancelled":
+            pass
+        elif returncode == 0 and ready:
+            session.update(phase="done", error="")
+        else:
+            lines = [line.strip() for line in session["output"].splitlines() if line.strip()]
+            detail = next((line for line in reversed(lines) if "couldn't log in" in line.lower()),
+                          lines[-1] if lines else "")
+            session.update(phase="error", error=session["error"] or detail
+                           or f"Claude Code sign-in exited with status {returncode}.")
+        _login_lock.notify_all()
+
+
+def login_code(code):
+    """Type the code claude.ai showed into the waiting `claude auth login`."""
+    global _login_code
+    code = code.strip() if isinstance(code, str) else ""
+    if not _LOGIN_CODE.fullmatch(code):
+        raise AIError("Paste the whole code claude.ai showed after signing in.")
+    with _login_lock:
+        if _login_session["phase"] != "waiting" or _login_master is None or not _login_running():
+            raise AIError("No sign-in is waiting for a code. Start the sign-in again.")
+        _login_code = code
+        os.write(_login_master, code.encode() + b"\r")
+        _login_session["phase"] = "verifying"
+        _login_lock.notify_all()
+    return login_snapshot()
+
+
+def login_cancel():
+    with _login_lock:
+        process = _login_process if _login_running() else None
+        if process or _login_session["phase"] in ("starting", "waiting", "verifying"):
+            _login_session["phase"] = "cancelled"
+        if process:
+            process.terminate()
+    if process:
+        try:                # so that a new sign-in can start right away
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+    return login_snapshot()
 
 
 def _record_account_usage(stdout):

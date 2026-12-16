@@ -464,6 +464,32 @@ def ai_settings():
         return jsonify({"ok": False, "error": "Could not read or save AI settings. Check the provider, model, key and state directory."}), 400
 
 
+@bp.route("/ai/login", methods=["GET"])
+@bp.route("/ai/login/<action>", methods=["POST"])
+def ai_login(action=None):
+    """Sign the server's Claude Code in from this browser: start, code, cancel."""
+    guard = _guard(False) or (_ai_mutation_guard() if action else None)
+    if guard:
+        return guard
+    try:
+        if action == "start":
+            answer = qobuz_ai.login_start()
+        elif action == "code":
+            body = request.get_json(silent=True)
+            answer = qobuz_ai.login_code(body.get("code") if isinstance(body, dict) else None)
+        elif action == "cancel":
+            answer = qobuz_ai.login_cancel()
+        elif action is None:
+            answer = qobuz_ai.login_snapshot()
+        else:
+            return jsonify({"ok": False, "error": "Unknown sign-in action."}), 404
+    except qobuz_ai.AIError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+    response = jsonify({"ok": answer["phase"] != "error", **answer})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.route("/ai/recommend", methods=["POST"])
 def ai_recommend():
     guard = _guard() or _ai_mutation_guard()

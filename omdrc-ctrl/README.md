@@ -972,6 +972,21 @@ the usual `/usr/local/bin` on `PATH`. Run `claude auth status` as that user to
 check the existing login. The app's `/qobuz/ai/settings` reports
 `account_ready: true` when that login is detected.
 
+When that login is missing or has expired, **Sign in to Claude…** in AI
+settings renews it from the phone or browser, with no shell on the box.
+omdrcctrl runs `claude auth login --claudeai` as its own user in a
+pseudo-terminal (`POST /qobuz/ai/login/start`), and the dialog shows the
+claude.ai sign-in URL it printed. That page cannot reach the CLI's localhost
+callback from another device, so after signing in claude.ai shows a code.
+Pasted into the dialog, the code is typed into the waiting login
+(`POST /qobuz/ai/login/code`). `GET /qobuz/ai/login` reports the phase
+(`starting`, `waiting`, `verifying`, `done`, `error`, `cancelled`), and
+`POST /qobuz/ai/login/cancel` stops it. One sign-in runs at a time, for at most
+10 minutes. The code is used once and is never stored or returned. Claude Code
+stores the resulting credentials itself, as with a login from the shell.
+Signing in again with another account replaces the server's account, and the
+dialog asks for confirmation first.
+
 For example, enter “Suggest three Beethoven Symphony No. 5 recordings,
 prioritizing sound engineering,” enable **AI** and press the magnifier.
 Enabling AI clears the filters; active filters make the Filters label red.

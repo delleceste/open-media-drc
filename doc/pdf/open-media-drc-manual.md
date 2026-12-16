@@ -1893,9 +1893,12 @@ while no AI provider is configured.
 | **Claude API** | Anthropic's developer API with an API key | Billed per use, separately from any subscription |
 | **OpenAI API** | OpenAI's developer API with an API key | Billed per use; a ChatGPT subscription does not include it |
 
-For Claude account mode, install Claude Code on the box and sign in once as
-the service user (`claude auth login`); the dialog says whether that login is
-detected. Account mode never falls back to an API key. API keys are kept only
+For Claude account mode, install Claude Code on the box and sign it in as
+the service user. Either run `claude auth login` as that user, or use
+**Sign in to Claude…** in the AI settings dialog, which also works after the
+login has expired: the box starts the login, the phone or browser opens the
+claude.ai page, and the code claude.ai shows at the end is pasted back into the
+dialog. The dialog says whether that login is detected. Account mode never falls back to an API key. API keys are kept only
 on the box (`qobuz-ai.json` in the state directory, mode 0600) and are never
 sent back to the browser; leaving the key field blank keeps the saved key.
 

@@ -1279,11 +1279,72 @@ P.aiSettings = K.openAISettings = async (required = false) => {
     const keyLabel = h('label', {}, 'API key', key);
     const note = h('p', { class: 'small muted' });
     const usage = h('p', { class: 'small' });
+    // Signing the server's Claude Code in from here: the box runs `claude auth
+    // login`, this device opens the claude.ai URL, and the code claude.ai shows
+    // afterwards is pasted back and typed into the waiting login on the box.
+    const login = h('div', { class: 'qz-ai-login' });
+    let loginTimer = null, followed = false;    // followed: a sign-in seen live in this dialog
+    const loginLive = s => ['starting', 'waiting', 'verifying'].includes(s?.phase);
+    const pollLogin = (delay = 2000) => {
+        clearTimeout(loginTimer);
+        loginTimer = setTimeout(async () => {
+            if (!scrim.isConnected) return;
+            paintLogin(await K.api('/qobuz/ai/login'));
+        }, delay);
+    };
+    const paintLogin = s => {
+        K.clear(login);
+        login.hidden = provider.value !== 'claude_account';
+        if (s?.phase === 'done' && s.account_ready && followed) {
+            followed = false;
+            d.account_ready = true; paintAccount();
+            K.toast('Claude is signed in on this server');
+        }
+        if (loginLive(s)) followed = true;
+        if (loginLive(s)) pollLogin(s.phase === 'waiting' ? 3000 : 1500);
+        const cancel = h('button', { type: 'button', class: 'btn', onclick: async () => {
+            paintLogin(await P.aiPost('/qobuz/ai/login/cancel', {})); } }, 'Cancel sign-in');
+        if (s?.phase === 'waiting') {
+            const code = h('input', { type: 'text', 'aria-label': 'Code from claude.ai', autocomplete: 'off',
+                autocapitalize: 'off', spellcheck: 'false', placeholder: 'Paste the code from claude.ai' });
+            const send = h('button', { type: 'button', class: 'btn primary', onclick: async () => {
+                if (!code.value.trim()) { code.focus(); return; }
+                send.disabled = true;
+                const r = await P.aiPost('/qobuz/ai/login/code', { code: code.value });
+                if (!r.ok && r.phase === undefined) { send.disabled = false; K.toast(r.error, 'error'); return; }
+                paintLogin(r);
+            } }, 'Send code');
+            login.append(
+                h('p', { class: 'small' }, '1. Open the sign-in page and sign in to your Claude account.'),
+                h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn primary',
+                    onclick: () => K.openExternal(s.url) }, 'Open claude.ai sign-in')),
+                h('p', { class: 'small muted', style: 'word-break: break-all; user-select: all' }, s.url),
+                h('p', { class: 'small' }, '2. Copy the code claude.ai shows at the end and paste it here.'),
+                h('label', {}, 'Code', code), h('div', { class: 'sheet-actions' }, cancel, send));
+            return;
+        }
+        if (loginLive(s)) {
+            login.append(h('p', { class: 'small muted' }, s.phase === 'verifying'
+                ? 'Checking the code with Claude…' : 'Starting the sign-in on the server…'), cancel);
+            return;
+        }
+        if (s?.phase === 'error' && s.error && followed) login.append(h('div', { class: 'errbox' }, s.error));
+        login.append(h('button', { type: 'button', class: 'btn', onclick: async () => {
+            if (d.account_ready && !await K.confirm({ title: 'Sign in again?',
+                message: 'Claude Code on this server is already signed in. Signing in again replaces that account with the one you sign in with now.',
+                ok: 'Sign in again' })) return;
+            followed = true;
+            K.clear(login).append(h('p', { class: 'small muted' }, 'Starting the sign-in on the server…'));
+            const r = await P.aiPost('/qobuz/ai/login/start', {});
+            paintLogin(r.phase ? r : { phase: 'error', error: r.error });
+        } }, d.account_ready ? 'Sign in again…' : 'Sign in to Claude…'));
+    };
     const paintAccount = () => {
         const account = provider.value === 'claude_account';
+        login.hidden = !account;
         keyLabel.hidden = account;
         note.textContent = account
-            ? (d.account_ready ? 'Claude is signed in on this server. Requests use that account and its applicable usage limits or credits.' : 'Sign in to Claude Code on this server as the web service user. No API key is needed for account mode.')
+            ? (d.account_ready ? 'Claude is signed in on this server. Requests use that account and its applicable usage limits or credits.' : 'Claude Code on this server is not signed in. Sign in below with your Claude account; no API key is needed for account mode.')
             : 'API requests use separately billed provider credits. The key is saved on this server and is never returned to the browser. A blank key keeps the saved key.';
         const link = account ? 'https://claude.ai/settings/usage' : provider.value === 'openai'
             ? 'https://platform.openai.com/usage' : 'https://console.anthropic.com/settings/usage';
@@ -1300,6 +1361,8 @@ P.aiSettings = K.openAISettings = async (required = false) => {
     provider.onchange = () => { paintModels(d.defaults[provider.value]); key.value = ''; key.placeholder = 'API key (blank keeps any saved key)'; paintAccount(); };
     paintModels(d.model);
     paintAccount();
+    paintLogin(null);
+    K.api('/qobuz/ai/login').then(s => { if (s.ok !== undefined && s.phase) paintLogin(s); });
     const error = h('div', { class: 'errbox', hidden: true });
     const save = h('button', { type: 'button', class: 'btn primary', onclick: async () => {
         save.disabled = true;
@@ -1313,7 +1376,7 @@ P.aiSettings = K.openAISettings = async (required = false) => {
         h('div', { class: 'sheet qz-ai-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'AI settings' }, h('h2', {}, 'AI settings'),
             required ? h('p', {}, 'Configure an AI provider to use Ask AI: use the server’s Claude account login, or an API provider with a key. You can also change these settings in Configuration.') : null,
             h('p', { class: 'small muted' }, 'Ask AI researches reviews and finds playable Qobuz releases. Your request and album candidates are sent to the selected provider.'),
-            h('label', {}, 'Provider', provider), h('label', {}, 'Model', model, custom, modelHint), keyLabel, note, usage,
+            h('label', {}, 'Provider', provider), h('label', {}, 'Model', model, custom, modelHint), keyLabel, note, login, usage,
             h('details', { class: 'small' },
                 h('summary', {}, 'How AI search works'),
                 h('p', {}, 'Web research + Qobuz catalog + AI reasoning. The selected model researches reviews using web search, then proposes Qobuz searches. It can also draw on its learned knowledge; answers are not based exclusively on web pages.'),
