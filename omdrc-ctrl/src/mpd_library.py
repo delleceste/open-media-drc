@@ -138,7 +138,8 @@ def search(text: str, limit: int = 5000) -> list[dict]:
             album, artist = album or folder_album, artist or folder_artist
         key = (artist.casefold(), album.casefold(), t.get("date", ""))
         card = albums.setdefault(key, {"id": "local:" + hashlib.sha256("\0".join(key).encode()).hexdigest()[:24], "source": "local", "title": album, "artist": artist, "year": (t.get("date", "")[:4] or None), "label": "", "image": "", "image_large": "", "streamable": True, "tracks": [], "track_count": 0})
-        card["tracks"].append({"file": t["file"], "title": t.get("title") or _file_title(t["file"]), "duration": int(float(t.get("duration", 0) or 0))})
+        card["tracks"].append({"file": t["file"], "title": t.get("title") or _file_title(t["file"]), "duration": int(float(t.get("duration", 0) or 0)),
+                               "_key": _track_key(t)})
         if "dr" not in card:
             card["dr"] = _dr14_average(t["file"])
         if not card["image"]:
@@ -146,7 +147,50 @@ def search(text: str, limit: int = 5000) -> list[dict]:
             art_url = "/qobuz/local/art?" + urllib.parse.urlencode({"file": t["file"], "artist": artist, "album": album})
             card["image"] = card["image_large"] = art_url
         card["track_count"] += 1
+    for card in albums.values():
+        card["tracks"] = _one_copy(card["tracks"])
+        card["track_count"] = len(card["tracks"])
     return list(albums.values())
+
+
+# A card gathers every track with the same artist, album and date, from however
+# many folders: rightly the discs of a set (CD1, CD2), wrongly a second copy of
+# the same tracks (a FLAC and an Opus of each, another rip of the disc, a folder
+# of short previews), which the queue would then play twice or three times.
+_LOSSLESS = {".flac", ".wav", ".aif", ".aiff", ".dsf", ".dff", ".ape", ".wv", ".alac"}
+
+
+def _track_key(t: dict) -> tuple:
+    """The same song of the album: disc, number and title; a track with
+    neither number nor title is only itself."""
+    number = (t.get("track") or "").split("/")[0].strip().lstrip("0")
+    title = re.sub(r"\W+", " ", (t.get("title") or _file_title(t["file"])).casefold()).strip()
+    disc = (t.get("disc") or "").split("/")[0].strip().lstrip("0")
+    return (disc, number, title) if number or t.get("title") else ("file", t["file"])
+
+
+def _one_copy(tracks: list[dict]) -> list[dict]:
+    """Each song once, in the album's order: of several copies, not a preview
+    (shorter than 80 % of the longest), lossless before lossy, then the folder
+    holding most of the album's lossless tracks, so one rip is played whole."""
+    groups: dict[tuple, list[dict]] = {}
+    for track in tracks:
+        groups.setdefault(track.pop("_key"), []).append(track)
+    if len(groups) == len(tracks):
+        return tracks
+    lossless = lambda t: posixpath.splitext(t["file"])[1].casefold() in _LOSSLESS
+    folders: dict[str, int] = {}
+    for track in tracks:
+        if lossless(track):
+            folder = album_folder(track["file"])
+            folders[folder] = folders.get(folder, 0) + 1
+    out = []
+    for copies in groups.values():
+        longest = max(t["duration"] for t in copies)
+        whole = [t for t in copies if t["duration"] >= 0.8 * longest] or copies
+        out.append(min(whole, key=lambda t: (not lossless(t), -folders.get(album_folder(t["file"]), 0),
+                                             album_folder(t["file"]), t["file"])))
+    return out
 
 
 def albumart(uri: str, max_bytes: int = 16 * 1024 * 1024) -> tuple[bytes, str]:
