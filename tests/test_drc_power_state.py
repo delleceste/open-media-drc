@@ -134,6 +134,31 @@ class DrcPowerStateTest(unittest.TestCase):
     def _power(self):
         return (self.state / "last_power").read_text(encoding="utf-8").strip()
 
+    def _reconcile_off_with_cdin(self, bridge_running):
+        """`reconcile` as boot runs it: DRC off, CD input saved.  Returns the
+        commands that went through sudo."""
+        self._write_state(last_power="off")
+        (self.state / "last_source").write_text("cdin\n", encoding="utf-8")
+        calls = self.state / "sudo.log"
+        self._stub("sudo", f'#!/bin/sh\necho "$*" >> "{calls}"\nexit 0\n')
+        self._stub("pgrep", "#!/bin/sh\ncase \"$*\" in\n"
+                   f"  *omdrc-cdin*) exit {0 if bridge_running else 1} ;;\n"
+                   "esac\nexit 1\n")
+        result = self._run("reconcile")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return calls.read_text(encoding="utf-8") if calls.exists() else ""
+
+    @unittest.skipIf(os.uname().sysname == "Linux", "FreeBSD rc.d bridge")
+    def test_boot_starts_the_bridge_of_a_saved_cd_input(self):
+        self.assertIn("service omdrc_cdin onestart",
+                      self._reconcile_off_with_cdin(bridge_running=False))
+        self.assertEqual(self._source(), "cdin")
+
+    @unittest.skipIf(os.uname().sysname == "Linux", "FreeBSD rc.d bridge")
+    def test_reconcile_leaves_a_running_bridge_alone(self):
+        self.assertNotIn("omdrc_cdin",
+                         self._reconcile_off_with_cdin(bridge_running=True))
+
     def test_off_records_the_off_state(self):
         self._write_state()
         result = self._run("off")

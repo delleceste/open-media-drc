@@ -705,8 +705,38 @@ write_cdin_env() {
 # systemctl --user, bounded, run as the audio user.  No sudo: the renderer
 # services already use this scope precisely so the panel and drc.sh can drive
 # them without a sudoers grant.
+#
+# At boot the caller is a SYSTEM unit with User=, which gets neither
+# XDG_RUNTIME_DIR nor DBUS_SESSION_BUS_ADDRESS, and systemctl --user cannot
+# find the bus without them.  Same defaults as _env() in omdrc-ctrl/src/app.py.
 systemctl_user() {
-  run_bounded "$OMDRC_SERVICE_TIMEOUT" systemctl --user "$@"
+  local run_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  XDG_RUNTIME_DIR="$run_dir" \
+  DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${run_dir}/bus}" \
+    run_bounded "$OMDRC_SERVICE_TIMEOUT" systemctl --user "$@"
+}
+
+# The audio user's lingering manager may come up after the DAC's unit does, so
+# a start at boot gives its bus a bounded moment to appear.
+wait_user_bus() {
+  local i=0 bus="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus"
+  while [ ! -S "$bus" ] && [ "$i" -lt "${OMDRC_USER_BUS_POLLS:-100}" ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  [ -S "$bus" ]
+}
+
+# Is the input bridge up?  On Linux the unit counts as well as alsaloop: with
+# the CD player switched off the supervisor is alive, retrying, and alsaloop
+# is not there.
+cdin_bridge_running() {
+  if $IS_LINUX; then
+    systemctl_user is-active --quiet "$OMDRC_CDIN_UNIT" >/dev/null 2>&1 ||
+      pgrep_x "$OMDRC_CDIN_PROCESS"
+  else
+    pgrep_x omdrc-cdin
+  fi
 }
 
 # qobuzconnect2mpd publishes its Connect endpoint while it is attached to MPD.
@@ -798,8 +828,8 @@ stop_cdin_linux() {
 # Deliberately not fatal and deliberately not eager: the same two rules
 # restart_cdin follows on FreeBSD.  An incidental rate change restarts a bridge
 # that was already running (its output device is settled at startup and cannot
-# be re-taken while alsaloop runs); only the explicit `drc.sh cdin` action may
-# start one that was not.
+# be re-taken while alsaloop runs); only selecting the input (`drc.sh cdin`) or
+# bringing a saved selection back (restore, reconcile) may start one that was not.
 start_cdin_linux() {
   local i=0 src="${1:-cdin}"
   $IS_LINUX || return 0
@@ -807,6 +837,7 @@ start_cdin_linux() {
 
   # The rate and the input first, then the unit: see write_cdin_env.
   write_cdin_env "$src"
+  wait_user_bus || echo "warning: the user service manager is not up" >&2
   echo "starting the bridge for the selected $(source_label "$src")"
   if ! systemctl_user start "$OMDRC_CDIN_UNIT" >/dev/null 2>&1; then
     echo "warning: could not start ${OMDRC_CDIN_UNIT}" \
@@ -892,7 +923,10 @@ release_cdin_or_restore_mpd() {
 #
 # Two rules:
 #   * incidental rate/geometry changes only restart a daemon that is already
-#     running.  The explicit `drc.sh cdin` source action may start it.
+#     running.  OMDRC_START_CDIN=1 may start it: the explicit `drc.sh cdin`
+#     action, and restore/reconcile bringing a saved CD selection back.  Boot
+#     has no running bridge to restart, and without the permission the panel
+#     shows CD input selected over a chain nothing feeds.
 #   * never fatal.  The chain is up and the state is recorded by the time this
 #     runs; a missing sudoers grant is worth a line on stderr, not a rollback.
 restart_cdin() {
@@ -1264,6 +1298,13 @@ if [ $# -eq 1 ] && [ "$1" = "reconcile" ]; then
       echo "DRC already off; the $(source_label "$desired_source") owns the DAC"
       exit 0
     fi
+    # FreeBSD: the bridge coexists with MPD's direct output, so only make sure
+    # that the selected input has one.
+    if is_capture_source "$desired_source" && ! cdin_bridge_running; then
+      export OMDRC_START_CDIN=1
+      source_mode="$desired_source"
+      restart_cdin
+    fi
     mpc_select_audible "$DIRECT_OUTPUT" >/dev/null 2>&1 || true
     log_event "event=reconcile result=noop reason=already_off source=${desired_source}"
     echo "DRC already off"
@@ -1289,7 +1330,17 @@ if [ $# -eq 1 ] && [ "$1" = "reconcile" ]; then
   desired_conf="$SITE_DIR/configs/$GEOMETRY/brutefir-${desired_rate}${desired_variant}.conf"
 
   if physical_chain_matches "$desired_rate" "$desired_conf"; then
-    if mpc_select_audible "$desired_output" >/dev/null 2>&1; then
+    if [ "$BACKEND" != "pcm_bridge" ] && is_capture_source "$desired_source" &&
+       cdin_bridge_running; then
+      # The bridge owns the source.  MPD runs this on every start, and giving it
+      # an output here would mix it with the disc (FreeBSD) or fail with EBUSY
+      # (Linux).  A bridge stopped by hand has handed the output back to MPD and
+      # falls through to the ordinary selection.
+      for _output in "$DIRECT_OUTPUT" DRC-native DRC-resamp DRC-bridge; do
+        mpc_bounded disable "$_output" >/dev/null 2>&1 || true
+      done
+      mpd_reconcile=released
+    elif mpc_select_audible "$desired_output" >/dev/null 2>&1; then
       mpd_reconcile=ok
     else
       mpd_reconcile=pending
@@ -1302,6 +1353,7 @@ if [ $# -eq 1 ] && [ "$1" = "reconcile" ]; then
   log_event "event=reconcile result=rebuild reason=physical_mismatch request=${desired_args} source=${desired_source}"
   echo "Reconciling DRC chain to $(state_label "$desired_args")"
   export OMDRC_SOURCE_MODE="$desired_source"
+  is_capture_source "$desired_source" && export OMDRC_START_CDIN=1
   # shellcheck disable=SC2086
   exec "$0" $desired_args
 fi
@@ -1332,7 +1384,7 @@ if [ $# -eq 1 ] && [ "$1" = "restore" ]; then
   fi
   if is_capture_source "$restore_source"; then
     echo "Restoring the $(source_label "$restore_source") at $(source_rate "$restore_source") Hz"
-    export OMDRC_SOURCE_MODE="$restore_source"
+    export OMDRC_SOURCE_MODE="$restore_source" OMDRC_START_CDIN=1
     exec "$0" "$(source_rate "$restore_source")"
   fi
   export OMDRC_SOURCE_MODE=music

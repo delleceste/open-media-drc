@@ -746,6 +746,29 @@ class ExclusiveSourceTest(unittest.TestCase):
         block = self.text.split("restart_cdin() {", 1)[1].split("\n}", 1)[0]
         self.assertIn('"${OMDRC_START_CDIN:-0}" = 1', block)
 
+    def test_restoring_a_saved_cd_input_may_start_its_bridge(self):
+        """At boot nothing is running, so without the start permission the
+        panel showed CD input selected while no bridge fed the chain."""
+        restore = self.text.split('[ "$1" = "restore" ]; then', 1)[1]
+        restore = restore.split("export OMDRC_SOURCE_MODE=music\n  state=", 1)[0]
+        self.assertIn('OMDRC_SOURCE_MODE="$restore_source" OMDRC_START_CDIN=1', restore)
+        rebuild = self.text.split("event=reconcile result=rebuild", 1)[1]
+        rebuild = rebuild.split("\nfi\n", 1)[0]
+        self.assertIn('is_capture_source "$desired_source" && export OMDRC_START_CDIN=1',
+                      rebuild)
+
+    def test_reconcile_keeps_mpd_off_a_chain_the_bridge_owns(self):
+        block = self.text.split(
+            'if physical_chain_matches "$desired_rate" "$desired_conf"; then', 1)[1]
+        block = block.split("event=reconcile result=noop", 1)[0]
+        self.assertLess(block.index("cdin_bridge_running"),
+                        block.index('mpc_select_audible "$desired_output"'))
+
+    def test_user_bus_is_found_from_a_system_unit(self):
+        block = self.text.split("systemctl_user() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("XDG_RUNTIME_DIR:-/run/user/", block)
+        self.assertIn("DBUS_SESSION_BUS_ADDRESS", block)
+
     def test_shell_still_parses(self):
         self.assertEqual(
             subprocess.run(["bash", "-n", str(DRC)], capture_output=True).returncode, 0)
