@@ -654,6 +654,12 @@ def magazines():
         return guard
     try:
         root = _magazine_root()
+        state = qobuz_magazines.availability(root, _state_dir())
+        if not state["ok"]:                         # the disk is gone: say so, not "no issues"
+            response = jsonify({"ok": False, "unavailable": True, "error": state["error"],
+                                "folder": state["folder"], "was": state["was"]})
+            response.headers["Cache-Control"] = "no-store"
+            return response, 503
         months = qobuz_magazines.months(root)      # this box's, and the ones the others share
         month = request.args.get("month") or ""
         if month not in months:
@@ -665,7 +671,8 @@ def magazines():
         annotate_dr([c for c in view["entries"] if c.get("id")])
         response = jsonify({"ok": True, **view, "months": [{"key": m, "label": qobuz_magazines.month_label(m)}
                                                              for m in months],
-                            "job": qobuz_magazines.status(root), "folder": str(root)})
+                            "job": qobuz_magazines.status(root), "folder": str(root),
+                            "notice": state.get("notice", "")})
         response.headers["Cache-Control"] = "no-store"
         return response
     except (QobuzError, OSError) as error:
@@ -691,6 +698,7 @@ def magazine_upload():
         return guard
     root = _magazine_root()
     try:
+        qobuz_magazines.require(root, _state_dir())
         qobuz_magazines.check_space(root, request.content_length)
         files = [f for f in request.files.getlist("files") if f and f.filename]
         if not files:
@@ -721,6 +729,7 @@ def magazine_job():
         if body.get("action") == "stop":
             qobuz_magazines.stop()
         elif body.get("action") == "start":
+            qobuz_magazines.require(root, _state_dir())
             qobuz_magazines.start(root, _state_dir(), catalog)
         else:
             return jsonify({"ok": False, "error": "want action start|stop"}), 400

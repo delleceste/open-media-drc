@@ -455,5 +455,85 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(mags.status(root)["items"][1]["detail"], "no text")
 
 
+class AvailabilityTest(unittest.TestCase):
+    """The library's folder on a USB disk that drops off: the view says where it was and why."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.state = Path(self.temp.name) / "state"
+        self.state.mkdir()
+        self.disk = Path(self.temp.name) / "USBHD2"
+        self.root = self.disk / "magazines"
+        (self.root / "2026/11").mkdir(parents=True)
+        (self.root / "2026/11/bbc-2026-11.json").write_text(json.dumps({"slug": "bbc-2026-11", "picks": []}))
+        self.mounts = [(str(self.disk), "/dev/sdb1"), ("/", "/dev/sda1")]
+        patcher = patch.object(mags, "_mounts", lambda: self.mounts)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_readable_library_is_remembered(self):
+        self.assertEqual(mags.availability(self.root, str(self.state)), {"ok": True})
+        seen = json.loads((self.state / mags.SEEN_FILE).read_text())
+        self.assertEqual((seen["root"], seen["issues"], seen["mount"], seen["device"]),
+                         (str(self.root), 1, str(self.disk), "/dev/sdb1"))
+
+    def test_a_new_box_without_a_library_is_fine(self):
+        self.assertTrue(mags.availability(Path(self.temp.name) / "none", str(self.state))["ok"])
+
+    def test_a_disk_whose_device_vanished_is_reported_with_its_place(self):
+        mags.availability(self.root, str(self.state))
+        with patch.object(mags.os, "listdir", side_effect=OSError(5, "Input/output error")):
+            state = mags.availability(self.root, str(self.state))
+        self.assertFalse(state["ok"])
+        self.assertIn("not available", state["error"])
+        self.assertIn(f"expected in {self.root}", state["error"])
+        self.assertIn("1 issues", state["error"])
+        self.assertIn("(/dev/sdb1) has disappeared", state["error"])
+
+    def test_an_unmounted_disk_and_a_moved_folder(self):
+        mags.availability(self.root, str(self.state))
+        self.mounts = [("/", "/dev/sda1")]
+        (self.root / "2026/11/bbc-2026-11.json").unlink()
+        for path in (self.root / "2026/11", self.root / "2026", self.root):
+            path.rmdir()
+        state = mags.availability(self.root, str(self.state))
+        self.assertFalse(state["ok"])
+        self.assertIn(f"nothing is mounted at {self.disk}", state["error"])
+        other = Path(self.temp.name) / "fallback"
+        state = mags.availability(other, str(self.state))
+        self.assertIn(f"It was in {self.root}; the app now expects it in {other}", state["error"])
+        other.mkdir()
+        state = mags.availability(other, str(self.state))
+        self.assertTrue(state["ok"])
+        self.assertIn(f"was in {self.root}", state["notice"])
+
+    def test_the_view_and_an_upload_refuse_a_library_that_is_gone(self):
+        app = Flask(__name__)
+        app.register_blueprint(web.bp)
+        client = app.test_client()
+        settings = qs.Settings()
+        settings.magazine_dir = str(self.root)
+        for name, value in (("_state_dir", lambda: str(self.state)), ("_settings", lambda: settings),
+                            ("renderer_running", lambda: True)):
+            patcher = patch.object(web, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.assertTrue(client.get("/qobuz/magazines").get_json()["ok"])
+        self.mounts = [("/", "/dev/sda1")]
+        (self.root / "2026/11/bbc-2026-11.json").unlink()
+        for path in (self.root / "2026/11", self.root / "2026", self.root):
+            path.rmdir()
+        answer = client.get("/qobuz/magazines")
+        self.assertEqual(answer.status_code, 503)
+        self.assertTrue(answer.get_json()["unavailable"])
+        self.assertEqual(answer.get_json()["folder"], str(self.root))
+        upload = client.post("/qobuz/magazines/upload", content_type="multipart/form-data",
+                             data={"files": (io.BytesIO(b"%PDF-1.4 x"), "x.pdf"), "start": "0"},
+                             headers={"X-Qobuz-AI": "1"}).get_json()
+        self.assertFalse(upload["ok"])
+        self.assertIn("not available", upload["error"])
+        self.assertFalse(self.root.exists(), "nothing written onto the bare mount point")
+
+
 if __name__ == "__main__":
     unittest.main()

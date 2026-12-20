@@ -190,11 +190,18 @@ M.refresh = async () => {
     const month = pref('month', '');
     const d = await K.api('/qobuz/magazines' + (month ? '?' + new URLSearchParams({ month }) : ''), { timeout: 30000 });
     if (seq !== M.seq || !M.visible) return;
+    if (d.unavailable) {           // the library's disk is gone: say where it was, not "no issues"
+        M.d = null; M.sig = null;
+        K.clear(M.head); K.clear(M.list); M.job.hidden = true;
+        K.clear(M.info).append(h('div', { class: 'errbox' }, d.error));
+        M.timer = setTimeout(M.refresh, 15000);                 // back by itself once it is mounted again
+        return;
+    }
     if (!d.ok) { K.clear(M.info).append(h('div', { class: 'errbox' }, d.error || 'Could not read the magazines')); return; }
     const wasRunning = M.d && M.d.job && M.d.job.running;
     M.d = d;
     M.paintHead(); M.paintJob();
-    const sig = JSON.stringify([d.month, d.entries, d.issues, d.refreshing]);
+    const sig = JSON.stringify([d.month, d.entries, d.issues, d.refreshing, d.notice]);
     if (sig !== M.sig || !M.list.firstChild) { M.sig = sig; M.paintList(); }
     if (d.job.running || d.refreshing) M.timer = setTimeout(M.refresh, d.job.running ? 2500 : 4000);
     else if (wasRunning && d.job.error) K.toast(d.job.error, 'error');
@@ -224,6 +231,7 @@ M.paintHead = () => {
 M.short = key => `${new Date(+key.slice(0, 4), +key.slice(5) - 1, 1).toLocaleString('en', { month: 'short' })} ${key.slice(0, 4)}`;
 
 M.paintJob = () => {
+    if (!M.d) return;                                     // the library is not available
     const j = M.d.job, items = j.items || [];
     const waiting = items.filter(x => x.state === 'waiting' || x.state === 'error');
     const shown = items.filter(x => j.running || x.state !== 'done' || Date.now() / 1000 - j.finished < 600);
@@ -252,6 +260,7 @@ M.paintJob = () => {
 M.paintList = () => {
     const d = M.d;
     K.clear(M.info); K.clear(M.list);
+    if (d.notice) M.info.append(h('div', { class: 'errbox warn' }, d.notice));
     if (!d.month) {
         M.info.append(h('p', { class: 'muted' }, 'Upload issues of music magazines (Gramophone, Diapason, BBC Music Magazine, …) as PDF. '
             + 'The AI recognises each issue’s month, reads its editors’ choices and best reviews, and lists the recordings here in English, '

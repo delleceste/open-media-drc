@@ -125,6 +125,124 @@ def root_dir(configured: str, state_dir: str) -> Path:
     return Path(configured).expanduser() if configured else Path(state_dir) / "magazines"
 
 
+# Where the library was last read, kept in the state dir (on /home, not on the library's
+# own disk): when the folder goes away (a USB disk unplugged, reset or not mounted) the
+# view says where it was and what is wrong, instead of showing an empty library.
+SEEN_FILE = "magazines-seen.json"
+
+
+def _mounts() -> list[tuple[str, str]]:
+    """(mount point, device) of every mounted file system, longest mount point first."""
+    out = []
+    try:
+        with open("/proc/self/mounts", encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    out.append((parts[1].replace("\\040", " "), parts[0]))
+    except OSError:                              # FreeBSD: no /proc; mount -p lists them
+        try:
+            text = subprocess.run(["mount", "-p"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                out.append((parts[1], parts[0]))
+    return sorted(out, key=lambda m: len(m[0]), reverse=True)
+
+
+def _mount_of(path: Path, mounts: list[tuple[str, str]]) -> tuple[str, str]:
+    text = str(path)
+    for point, device in mounts:
+        if point == "/" or text == point or text.startswith(point.rstrip("/") + "/"):
+            return point, device
+    return "/", ""
+
+
+def _issue_count(root: Path) -> int:
+    return sum(1 for p in root.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/*.json") if p.name != "digest.json")
+
+
+def _when(stamp) -> str:
+    try:
+        return time.strftime("%d %b %Y %H:%M", time.localtime(float(stamp)))
+    except (TypeError, ValueError, OverflowError):
+        return "an unknown time"
+
+
+def availability(root: Path, state_dir: str) -> dict:
+    """{"ok": True} when the library folder can be read (and then where it is is remembered);
+    else {"ok": False, "error": what is wrong, where the library was and where it is expected}.
+    A folder never seen before that does not exist yet is fine: the first upload makes it."""
+    seen_path = Path(state_dir) / SEEN_FILE
+    try:
+        seen = json.loads(seen_path.read_text())
+        if not isinstance(seen, dict) or not seen.get("root"):
+            seen = {}
+    except (OSError, ValueError):
+        seen = {}
+    mounts = _mounts()
+    problem = ""
+    try:
+        os.listdir(root)
+    except FileNotFoundError:
+        problem = "missing"
+    except OSError as error:
+        problem = error.strerror or str(error)
+    if not problem:
+        count = _issue_count(root)
+        if count or not seen:
+            point, device = _mount_of(root, mounts)
+            record = {"root": str(root), "issues": count, "mount": point, "device": device}
+            if {k: seen.get(k) for k in record} != record or time.time() - float(seen.get("at") or 0) > 3600:
+                try:
+                    qobuz_ai._write_json(seen_path, {**record, "at": time.time()})
+                except OSError:
+                    pass
+        if not count and seen and seen.get("issues") and seen["root"] != str(root):
+            return {"ok": True, "notice": (
+                f"The magazine library was in {seen['root']} ({seen['issues']} issues, last read on "
+                f"{_when(seen.get('at'))}); the app now looks in {root}, which holds none. "
+                "Check magazine_dir in [qobuz_search].")}
+        return {"ok": True}
+    if problem == "missing" and not seen:
+        return {"ok": True}
+    was = seen.get("root") or str(root)
+    if was == str(root):
+        where = f"It is expected in {root}"
+    else:
+        where = f"It was in {was}; the app now expects it in {root}"
+    if seen.get("issues"):
+        where += f" (last read on {_when(seen.get('at'))}, {seen['issues']} issues)"
+    point, device = seen.get("mount") or "", seen.get("device") or ""
+    current = dict((p, d) for p, d in mounts)
+    if point and point != "/" and point not in current:
+        cause = f"nothing is mounted at {point}: is the disk connected and mounted?"
+    elif point and point != "/" and device.startswith("/dev/") and not os.path.exists(device):
+        cause = (f"the disk mounted at {point} ({device}) has disappeared: it was disconnected or reset. "
+                 f"Mount it again at {point}.")
+    elif point and point != "/" and current.get(point) not in (None, device):
+        cause = (f"{point} is now {current[point]}, not {device} as before: the disk reconnected under "
+                 "another name; mount it again.")
+    elif problem == "missing":
+        cause = "that folder does not exist."
+    else:
+        cause = f"the folder cannot be read ({problem})."
+        if point and point != "/":
+            cause += f" The disk mounted at {point} is not responding."
+    return {"ok": False, "folder": str(root), "was": was,
+            "error": f"The magazine library is not available. {where}, but {cause}"}
+
+
+def require(root: Path, state_dir: str) -> None:
+    """Refuse to write into a library that is not there (an upload would land on the bare
+    mount point, on the system disk)."""
+    state = availability(root, state_dir)
+    if not state["ok"]:
+        raise MagazineError(state["error"])
+
+
 def _month_key(year: int, month: int) -> str:
     return f"{year:04d}-{month:02d}"
 
