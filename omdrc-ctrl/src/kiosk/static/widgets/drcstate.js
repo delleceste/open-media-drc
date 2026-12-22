@@ -31,26 +31,28 @@ S.summary = () => {
     if (!s || !s.ok) return { known: false, power: 'unknown', text: s ? (s.error || 'DRC status unavailable') : 'reading DRC state…' };
     const a = s.active || {}, ses = s.session || {};
     const v = a.verification || {};
-    const running = !!a.running;
+    const running = !!a.running && (!a.route || a.route === 'drc');
+    const power = a.route === 'unknown' ? 'unknown' : a.route === 'direct' ? 'off'
+        : running ? 'on' : ses.power === 'off' ? 'off' : 'stopped';
     const att = S.att && S.att.ok ? Number(S.att.db) : null;
     const out = {
         known: true,
         running,
-        power: running ? 'on' : (ses.power === 'off' ? 'off' : 'stopped'),
+        power,
         rate: running ? Number(a.rate) : null,
         geometry: running ? a.geometry : ses.geometry,
         design: String(running ? (a.design || '') : (ses.design || '')).replace(/^@/, ''),
         attenuation: att,
         verification: v.status || 'unknown',
-        message: v.message || '',
+        message: a.route_message || v.message || '',
         session: ses,
         active: a,
         matches: !!ses.matches_active,
         input: a.input || null,
     };
-    out.text = running
+    out.text = a.route_message || (running
         ? `DRC ${out.rate ? out.rate / 1000 + ' kHz' : ''} · ${out.geometry || ''}`
-        : (out.power === 'off' ? 'DRC OFF · direct' : 'DRC stopped');
+        : (out.power === 'off' ? 'DRC OFF · direct' : 'DRC stopped'));
     return out;
 };
 

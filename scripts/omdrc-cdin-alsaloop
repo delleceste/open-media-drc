@@ -281,7 +281,7 @@ def rate_shift_ppm(card: int, numid: str) -> float | None:
 # drc.sh's bf_running() uses: the two sides of this handoff have to agree on
 # what "the chain is up" means, or the bridge writes to the DAC that BruteFIR
 # is holding and every alsaloop start dies of EBUSY.
-BRUTEFIR_PATTERN = r"(^|/)brutefir .*-daemon"
+BRUTEFIR_PATTERN = r"(^|/)brutefir .*\.conf"
 
 
 def brutefir_running() -> bool:
@@ -307,21 +307,22 @@ def read_roles(path: str) -> dict[str, str]:
 
 
 def pick_output(bridge: str, dac: str, log: Log) -> tuple[str, str]:
-    """(device, why).  The loopback while BruteFIR is up, else the DAC.
-
-    Same rule and same reason as the FreeBSD bridge: writing into the loopback
-    when nothing is reading it produces silence, and writing to the DAC when
-    BruteFIR holds it produces EBUSY.  The answer is settled once, here,
-    because alsaloop negotiates a format against it and cannot re-take the
-    decision while it runs — restarting the service is how the answer changes,
-    which is exactly what drc.sh does when the chain moves."""
-    if brutefir_running():
-        return bridge, "the DRC chain is up"
-    if dac:
-        log("WRN", "BruteFIR is not running — bridging straight to the DAC, "
-                   "so the disc is heard without room correction")
-        return dac, "the DRC chain is down"
-    return bridge, "no DAC device configured"
+    """Only an explicit, current DRC-off decision authorizes direct playback."""
+    power_file = os.environ.get("OMDRC_CDIN_POWER_FILE")
+    direct = False
+    if power_file:
+        try:
+            direct = Path(power_file).read_text().strip() == "off"
+        except (OSError, UnicodeError):
+            log("WRN", "cannot read DRC power state; refusing direct playback")
+    if direct:
+        if not dac or brutefir_running():
+            raise ValueError("DRC off requested but the DAC is missing or BruteFIR is still up")
+        log("WRN", "DRC explicitly off — direct DAC playback without room correction")
+        return dac, "DRC explicitly off"
+    if not brutefir_running():
+        raise ValueError("DRC required but BruteFIR unavailable; refusing direct DAC playback")
+    return bridge, "DRC required"
 
 
 # ── the input selector on the capture card ───────────────────────────────────
@@ -791,9 +792,11 @@ class Bridge:
             return 2
         self.log("INF", f"capture {capture.spec}: available")
 
-        output_spec, why = pick_output(args.bridge, dac_spec, self.log)
         try:
+            output_spec, why = pick_output(args.bridge, dac_spec, self.log)
             output = Device(output_spec, "p")
+            if output_spec == args.bridge and output.card != card_number("Loopback"):
+                raise ValueError("DRC output is not the ALSA Loopback card")
         except ValueError as error:
             self.log("ERR", f"playback: unavailable — {error}")
             return 2
@@ -823,6 +826,16 @@ class Bridge:
         # you leave enabled rather than a command you run per disc.
         backoff = args.retry
         while not self.stopping.is_set():
+            # A carrier loss can leave the supervisor alive across a power
+            # change. Never reopen a previously authorized direct path blindly.
+            if not self.through_drc:
+                try:
+                    current, _ = pick_output(args.bridge, dac_spec, self.log)
+                except ValueError as error:
+                    self.log("ERR", str(error))
+                    return 2
+                if current != output.spec:
+                    return 2
             code = self.run_once(capture, output)
             if self.stopping.is_set():
                 break
@@ -851,7 +864,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--bridge", default=env("OMDRC_CDIN_BRIDGE", "hw:Loopback,0,0"),
                         help="snd-aloop playback side BruteFIR reads from")
     parser.add_argument("--dac", default=env("OMDRC_CDIN_DAC", ""),
-                        help="DAC device used when the DRC chain is down; "
+                        help="DAC device used only with explicit DRC off; "
                              "default: the configured DAC role from --roles")
     parser.add_argument("--roles", default=env("OMDRC_AUDIO_ROLES", "/run/omdrc/audio.roles"))
     parser.add_argument("--rate", type=int, default=int(env("OMDRC_CDIN_RATE", "44100")),

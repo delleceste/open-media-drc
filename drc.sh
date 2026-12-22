@@ -690,14 +690,15 @@ write_cdin_env() {
   {
     echo "# Written by drc.sh for the '${src}' source. Do not edit: every"
     echo "# start of the bridge overwrites it."
+    echo "OMDRC_CDIN_POWER_FILE=$POWER_FILE"
     echo "OMDRC_CDIN_SOURCE=${src}"
     echo "OMDRC_CDIN_RATE=$(source_rate "$src")"
     echo "OMDRC_CDIN_CAPTURE_DEVICE=${_device}"
     echo "OMDRC_CDIN_CAPTURE_SOURCE=${_item}"
   } > "$CDIN_ENV_FILE" 2>/dev/null || {
     echo "warning: could not write ${CDIN_ENV_FILE};" \
-         "the bridge will fall back to its own defaults" >&2
-    return 0
+         "refusing to start with stale routing" >&2
+    return 1
   }
   chmod 644 "$CDIN_ENV_FILE" 2>/dev/null || true
 }
@@ -836,7 +837,7 @@ start_cdin_linux() {
   command -v systemctl >/dev/null 2>&1 || return 0
 
   # The rate and the input first, then the unit: see write_cdin_env.
-  write_cdin_env "$src"
+  write_cdin_env "$src" || return 1
   wait_user_bus || echo "warning: the user service manager is not up" >&2
   echo "starting the bridge for the selected $(source_label "$src")"
   if ! systemctl_user start "$OMDRC_CDIN_UNIT" >/dev/null 2>&1; then
@@ -933,13 +934,8 @@ restart_cdin() {
   local i
   if $IS_LINUX; then
     # Linux has no "restart in place": the bridge is exclusive, so it runs
-    # exactly when the CD input is the selected source of a chain that is UP.
-    # `source_mode` is the intent this run recorded, and off/stop deliberately
-    # do not record one — which is also the honest answer for them.  On FreeBSD
-    # a stopped chain leaves the bridge running and moves it to the DAC; here it
-    # cannot, because the off path hands that same DAC to MPD's direct output
-    # and the DAC is single-open.  So turning DRC off returns the box to MPD
-    # direct, and the CD input is re-selected with `drc.sh cdin`.
+    # for the selected capture input. Only an explicit off action may
+    # hand the DAC to that input. A missing engine never authorizes bypass.
     #
     # OMDRC_START_CDIN marks that explicit action; an incidental rate change
     # only moves a bridge that was already running, exactly as on FreeBSD.
@@ -2586,4 +2582,8 @@ if [ "$BACKEND" = "pcm_bridge" ]; then
 fi
 
 log_event "event=run_result mode=${mode} rate=${actual_rate} source=${source_mode} result=active attempts=${vattempt} bf_attempts=${BF_ATTEMPTS} warm_ms=${WARM_MS} observed=${VERIFY_OBSERVED} output=${mpd_result} switch_from=${OMDRC_SWITCH_FROM:-} switch_to=${OMDRC_SWITCH_TO:-}"
-echo "DRC active: $(state_label "$state_args") (MPD output: ${mpd_output})"
+if $IS_LINUX && is_capture_source "$source_mode"; then
+  echo "BruteFIR loaded $(state_label "$state_args"). Check the live CD route in the panel."
+else
+  echo "DRC active: $(state_label "$state_args") (MPD output: ${mpd_output})"
+fi

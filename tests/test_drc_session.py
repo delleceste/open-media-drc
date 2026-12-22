@@ -79,6 +79,7 @@ class DrcSessionTest(unittest.TestCase):
                 line.split("=", 1) for line in result.stdout.splitlines()), {
                     "geometry": "120.blue",
                     "power": "on",
+                    "backend": "snd_aloop" if os.uname().sysname == "Linux" else "virtual_oss",
                     "source": "cdin",
                     "mode": "resamp",
                     "rate": "192000",

@@ -158,6 +158,8 @@ def drc_summary(state):
     """The applied path, from /now rather than the saved filter selection."""
     if not isinstance(state, dict) or "running" not in state:
         return "Reading room correction…"
+    if state.get("route_message"):
+        return state["route_message"]
     if not state["running"]:
         return "DRC OFF · direct"
     parts = ["DRC ON"]

@@ -1145,7 +1145,7 @@ P.coverFacts = () => {
         albumId: t.qobuz_album || '',
         chips: [
             { text: P.shortFormat(t.format), color: K.formatColor(t.format) },
-            s && s.known ? { text: s.power === 'on' ? 'DRC ON' : s.power === 'off' ? 'DRC OFF' : 'DRC STOPPED',
+            s && s.known ? { text: s.active.route_message || (s.power === 'on' ? 'DRC ON' : s.power === 'off' ? 'DRC OFF' : 'DRC STOPPED'),
                 cls: s.power === 'on' ? 'ok' : s.power === 'off' ? 'off' : 'warn' } : null,
         ],
     };
@@ -1190,7 +1190,7 @@ P.paintDrc = () => {
     if (!s.known) chip('warn', s.text);
     else {
         chip(s.power === 'on' ? 'ok' : s.power === 'off' ? 'off' : 'warn',
-            s.power === 'on' ? 'DRC ON' : s.power === 'off' ? 'DRC OFF · direct' : 'DRC STOPPED');
+            s.active.route_message || (s.power === 'on' ? 'DRC ON' : s.power === 'off' ? 'DRC OFF · direct' : 'DRC STOPPED'));
         if (s.running) {
             if (s.rate) chip('', K.fmtRate(s.rate));
             if (s.geometry) chip('', s.geometry);

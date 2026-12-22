@@ -4412,6 +4412,10 @@ def _fir_taps(filename: str, fmt: str) -> int:
 
 
 def _format_read_output(cmd_id: str, output: str) -> str:
+    if cmd_id == "drc_status" and _IS_LINUX:
+        state = _routed_drc({}, _active_brutefir_conf())
+        if state.get("route_message"):
+            return state["route_message"]
     if cmd_id == "drc_status" and output:
         parts = output.split()
         if not parts:
@@ -4990,13 +4994,67 @@ _NOW_DR = {"file": None, "at": 0.0, "dr": None}   # the stored DR of the track p
 NOW_DR_REFRESH_S = 60.0
 
 
+def _pcm_owner(role: str) -> list[str]:
+    """Read the process that owns this exact ALSA substream, not a log entry."""
+    spec = _chain_device_spec(role)
+    node = _alsa_node(spec, _CHAIN_ALSA_SIDE[role])
+    match = re.fullmatch(r"/dev/snd/pcmC(\d+)D(\d+[pc])", node)
+    if not match:
+        return []
+    card, pcm = match.groups()
+    path = Path("/proc/asound") / ("card" + card) / ("pcm" + pcm) / "sub0"
+    try:
+        status = (path / "status").read_text()
+        pid = re.search(r"^owner_pid\s*:\s*(\d+)", status, re.M)
+        if not pid or not re.search(r"^state:\s*RUNNING\b", status, re.M):
+            return []
+        argv = (Path("/proc") / pid[1] / "cmdline").read_bytes().split(b"\0")
+        return [os.path.basename(os.fsdecode(argv[0])), *map(os.fsdecode, argv[1:])]
+    except OSError:
+        return []
+
+
+def _capture_route(conf: str | None, *, selected=False) -> str:
+    """Only credit the loaded engine when it owns both ends of this route."""
+    if not _IS_LINUX:
+        return ""
+    if not selected:
+        source = _read_state_str(os.path.join(_STATE_DIR, "last_source"))
+        if source not in ("cdin", "linein") and not _process_running(CDIN_PROCESS):
+            return ""
+    dac = _pcm_owner("dac")
+    if dac[:1] == ["alsaloop"]:
+        return "direct"
+    if conf and dac[:1] == ["brutefir"] and conf in dac[1:]:
+        reader = _pcm_owner("loop")
+        if (reader[:1] == ["brutefir"] and conf in reader[1:]
+                and _pcm_owner("bridge")[:1] == ["alsaloop"]):
+            return "drc"
+    return "unknown"
+
+
+def _routed_drc(state: dict, conf: str | None) -> dict:
+    # Never cache the route with the filter analysis. The engine can outlive
+    # a bridge restart, and a saved design says nothing about PCM ownership.
+    route = _capture_route(conf)
+    if not route:
+        return state
+    engine = bool(state.get("running"))
+    result = dict(state, engine_running=engine, route=route,
+                  running=engine and route == "drc")
+    if route != "drc":
+        result["route_message"] = ("DRC bypassed · direct DAC playback" if route == "direct"
+                                   else "DRC unverified · cannot confirm the input route")
+    return result
+
+
 def _now_drc() -> dict:
     """The DRC in use. The full inspection reads and analyses the filters,
-    so it runs once per loaded configuration; only the process check, to
-    see which one that is, runs every time."""
+    so it runs once per loaded configuration. Process and route checks
+    run on every sample."""
     process = _active_brutefir_process()
     if not process:
-        return {"running": False}
+        return _routed_drc({"running": False}, None)
     conf = process["config"]
     summary = _NOW_DRC.get(conf)
     if summary is None:
@@ -5011,7 +5069,7 @@ def _now_drc() -> dict:
             pass
         _NOW_DRC.clear()
         _NOW_DRC[conf] = summary
-    return summary
+    return _routed_drc(summary, conf)
 
 
 def _now_dr(song: dict) -> dict | None:
@@ -7111,7 +7169,9 @@ def _cdin_readout(status: dict) -> tuple[list, list]:
             problems.append({"level": "warn", "text":
                 text + " — nothing left to absorb a transport seek"})
 
-    if f.get("path"):
+    if f.get("path") == "unknown":
+        chip("path", "path", "DRC unverified", "warn")
+    elif f.get("path"):
         # Not an alarm: bridging straight to the DAC is a legitimate mode, and
         # the bridge already logged a warning when it chose it.  It is a chip
         # so the answer is on the card at a glance instead of inferred from an
@@ -7350,6 +7410,10 @@ def _cdin_status() -> dict:
 
     if status["stats"]:
         status["stats_fields"] = _cdin_stats_fields(status["stats"])
+    if _IS_LINUX:
+        # A previous stats line can survive an output change or a stopped unit.
+        status["stats_fields"]["path"] = (_capture_route(_active_brutefir_conf(), selected=True)
+                                          if running else "")
     status["led"], status["summary"] = _cdin_verdict(status)
     status["active"] = bool(running and status["state"] == "playing")
     status["metrics"], status["problems"] = _cdin_readout(status)
@@ -7382,6 +7446,8 @@ def _cdin_verdict(status: dict) -> tuple[str, str]:
         # in the path or not, and that is the one difference a listener can
         # hear without being able to see it.
         path = (status.get("stats_fields") or {}).get("path")
+        if path == "unknown":
+            return "yellow", "playing — DRC route unverified"
         if path == "drc":
             return "green", "playing through DRC — audio on the wire"
         if path == "direct":
@@ -9088,6 +9154,14 @@ def mpd_info():
         else:
             rate_status = _rate_status(mpc["sample_rate"], voss_rate, bf_rate)
             path_status = _path_status(rate_status, bf_rate is not None)
+            if _IS_LINUX:
+                route = _capture_route(_active_brutefir_conf())
+                if route:
+                    path_status = {"kind": "drc" if route == "drc" else "unknown",
+                                   "text": {"drc": "Input routed through BruteFIR",
+                                            "direct": "DRC bypassed · direct DAC playback",
+                                            "unknown": "DRC route unverified"}[route],
+                                   "detail": "Live ALSA input route"}
         return jsonify({
             "ok":      True,
             "running": running,
@@ -9561,11 +9635,14 @@ def drc_status_api():
             capture_output=True, text=True, timeout=10, env=_env(),
         )
         rows = []
+        route = _routed_drc({}, _active_brutefir_conf()) if _IS_LINUX else {}
         for line in r.stdout.splitlines():
             line = line.strip()
             if not line or ':' not in line:
                 continue
             k, _, v = line.partition(':')
+            if k.strip() == "Active config" and route.get("route_message"):
+                v = route["route_message"]
             rows.append({"key": k.strip(), "value": v.strip()})
         return jsonify({"ok": True, "rows": rows})
     except subprocess.TimeoutExpired:
@@ -9709,10 +9786,10 @@ def _active_design_identity() -> dict:
     """Describe and provenance-check the config actually loaded by BruteFIR."""
     conf_path = _active_brutefir_conf()
     if not conf_path:
-        return {
+        return _routed_drc({
             "running": False,
             "verification": {"status": "stopped", "message": "BruteFIR is not running"},
-        }
+        }, None)
     rate_from_name, selector = _design_selector_from_conf(conf_path)
     identity: dict[str, object] = {
         "running": True,
@@ -9751,10 +9828,14 @@ def _active_design_identity() -> dict:
             })
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
         identity["verification"] = {"status": "mismatch", "message": str(error)}
-    return identity
+    return _routed_drc(identity, conf_path)
 
 
 def _session_matches_active(session: dict, active: dict) -> bool:
+    if active.get("route") == "unknown":
+        return False
+    if active.get("route") == "direct":
+        return session.get("power") == "off" and session.get("source") in ("cdin", "linein")
     if session.get("power") == "off":
         return not active.get("running")
     return bool(
@@ -9803,7 +9884,7 @@ def drc_design():
             if not after.get("running") or after.get("design") != want:
                 result.update(
                     ok=False,
-                    error=(f"switch command completed, but active config is "
+                    error=after.get("route_message") or (f"switch command completed, but active config is "
                            f"{after.get('design', 'not running')} instead of {want}"),
                 )
                 return jsonify(result)
@@ -9933,19 +10014,20 @@ def brutefir_config_page():
 def drc_brutefir_config():
     """Live BruteFIR command, config identity and RAW-filter headroom."""
     try:
-        return jsonify(_active_brutefir_configuration())
+        state = _active_brutefir_configuration()
+        return jsonify(_routed_drc(state, state.get("config_path")))
     except FileNotFoundError as error:
         return jsonify({
-            "ok": False, "running": True,
+            "ok": False, "running": False,
             "error": f"active BruteFIR configuration not found: {error}",
         })
     except ImportError:
         return jsonify({
-            "ok": False, "running": True,
+            "ok": False, "running": False,
             "error": "numpy is required for live filter headroom analysis",
         })
     except Exception as error:
-        return jsonify({"ok": False, "running": True, "error": str(error)})
+        return jsonify({"ok": False, "running": False, "error": str(error)})
 
 
 @app.route("/drc/brutefir-peak")

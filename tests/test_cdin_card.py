@@ -75,6 +75,7 @@ def _status(text: str, running: bool = True, ack: str | None = None) -> dict:
         if ack is not None:
             ack_file.write_text(ack + "\n", encoding="utf-8")
         with mock.patch.object(APP, "CDIN_LOG_FILE", str(log)), \
+             mock.patch.object(APP, "_IS_LINUX", False), \
              mock.patch.object(APP, "_CDIN_ACK_FILE", str(ack_file)), \
              mock.patch.object(APP, "_process_running", return_value=running):
             return APP._cdin_status()
@@ -513,6 +514,87 @@ class MpdOutputGate(unittest.TestCase):
             [call.args for call in action.call_args_list],
             [("OKTO-DAC", "disable"), ("DRC-native", "disable"),
              ("DRC-bridge", "disable"), ("DRC-resamp", "enable")])
+
+
+class LinuxCaptureRoute(unittest.TestCase):
+    conf = "/configs/120.green/brutefir-44100@fdw6.conf"
+
+    def setUp(self):
+        self.owners = {"bridge": ["alsaloop"], "loop": ["brutefir", self.conf],
+                       "dac": ["brutefir", self.conf]}
+        for patch in (mock.patch.object(APP, "_IS_LINUX", True),
+                      mock.patch.object(APP, "_read_state_str", return_value="cdin"),
+                      mock.patch.object(APP, "_pcm_owner", side_effect=self.owners.get),
+                      mock.patch.object(APP, "_active_brutefir_process",
+                                        return_value={"config": self.conf}),
+                      mock.patch.object(APP, "_engaged_capture_input", return_value={}),
+                      mock.patch.dict(APP._NOW_DRC, {self.conf: {"running": True}})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_cached_filter_cannot_keep_drc_on_after_direct_handoff(self):
+        self.assertTrue(APP._now_drc()["running"])
+        self.owners["dac"] = ["alsaloop"]
+        for state in (APP._now_drc(), APP._active_design_identity()):
+            self.assertFalse(state["running"])
+            self.assertTrue(state["engine_running"])
+            self.assertEqual(state["route"], "direct")
+            self.assertIn("bypassed", state["route_message"])
+        self.assertIn("bypassed", APP._format_read_output("drc_status", "CD input fdw6"))
+        self.owners["dac"] = ["brutefir", self.conf]
+        self.assertTrue(APP._now_drc()["running"])
+
+    def test_session_and_legacy_api_reject_direct_even_with_loaded_filter(self):
+        self.owners["dac"] = ["alsaloop"]
+        session = {"source": "cdin", "power": "on", "rate": 44100,
+                   "geometry": "120.green", "design": "@fdw6"}
+        with mock.patch.object(APP, "_drc_script", return_value="drc.sh"), \
+             mock.patch.object(APP, "_drc_saved_session", return_value=session), \
+             mock.patch.object(APP, "_active_brutefir_configuration",
+                               return_value={"running": True, "config_path": self.conf}):
+            client = APP.app.test_client()
+            data = client.get("/drc/session").get_json()
+            self.assertFalse(data["active"]["running"])
+            self.assertFalse(data["session"]["matches_active"])
+            self.assertFalse(client.get("/drc/brutefir-config").get_json()["running"])
+
+    def test_missing_or_wrong_stream_never_confirms_correction(self):
+        for role, owner in (("loop", []), ("bridge", ["mpd"]),
+                            ("dac", ["brutefir", "other.conf"])):
+            with mock.patch.dict(self.owners, {role: owner}):
+                state = APP._active_design_identity()
+                self.assertEqual(state["route"], "unknown")
+                self.assertFalse(state["running"])
+                self.assertFalse(APP._session_matches_active({"power": "off"}, state))
+
+    def test_music_without_bridge_is_unchanged(self):
+        with mock.patch.object(APP, "_read_state_str", return_value="music"), \
+             mock.patch.object(APP, "_process_running", return_value=False):
+            self.assertEqual(APP._now_drc(), {"running": True})
+
+    def test_stale_drc_log_cannot_override_direct_dac(self):
+        self.owners["dac"] = ["alsaloop"]
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "cdin.log"
+            log.write_text(PLAYING.replace("starves 0", "starves 0  path drc"))
+            with mock.patch.object(APP, "CDIN_LOG_FILE", str(log)), \
+                 mock.patch.object(APP, "_process_running", return_value=True):
+                status = APP._cdin_status()
+                self.assertEqual(status["stats_fields"]["path"], "direct")
+                self.assertIn("straight to the DAC", status["summary"])
+
+
+class LinuxPCMOwner(unittest.TestCase):
+    def test_only_running_substream_counts(self):
+        with mock.patch.object(APP, "_chain_device_spec", return_value="hw:1,0"), \
+             mock.patch.object(Path, "read_text") as status, \
+             mock.patch.object(Path, "read_bytes", return_value=b"/usr/bin/alsaloop\0-P\0hw:1,0\0"):
+            status.return_value = "state: RUNNING\nowner_pid   : 123\n"
+            self.assertEqual(APP._pcm_owner("bridge")[0], "alsaloop")
+            status.return_value = "state: XRUN\nowner_pid   : 123\n"
+            self.assertEqual(APP._pcm_owner("bridge"), [])
+            status.side_effect = PermissionError()
+            self.assertEqual(APP._pcm_owner("bridge"), [])
 
 
 if __name__ == "__main__":

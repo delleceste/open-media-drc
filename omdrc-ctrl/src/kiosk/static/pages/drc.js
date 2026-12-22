@@ -64,6 +64,7 @@ P.statusCard = s => {
     const cls = !s.known ? 'warn' : s.power === 'on' ? (s.verification === 'verified' ? 'ok' : s.verification === 'mismatch' ? 'bad' : 'warn') : s.power === 'off' ? 'off' : 'warn';
     const lines = [];
     if (!s.known) lines.push(h('div', { class: 'big' }, s.text));
+    else if (s.active.route_message) lines.push(h('div', { class: 'big' }, s.text));
     else if (s.running) {
         lines.push(h('div', { class: 'big' }, `Active: ${K.fmtRate(s.rate)} @ ${s.design || 'default'}`));
         lines.push(h('div', { class: 'sub' }, `${s.geometry || ''} · ${s.verification}${s.message ? ' — ' + s.message : ''}`));
@@ -102,7 +103,7 @@ P.backendCard = () => {
 // ── presets ──────────────────────────────────────────────────────────────────
 P.presetCard = s => {
     const cmds = K.commands().filter(c => c.group === 'drc' && c.type === 'WRITE' && c.id !== 'drc_resamp');
-    const applied = c => c.id === 'drc_cdin' ? (s.session && s.session.source === 'cdin') : c.id === (s.running && s.rate ? `drc_${s.rate}` : 'drc_off');
+    const applied = c => c.id === 'drc_cdin' ? (s.session && s.session.source === 'cdin') : s.power !== 'unknown' && c.id === (s.running && s.rate ? `drc_${s.rate}` : 'drc_off');
     const grid = h('div', { class: 'preset-grid' }, cmds.map(c => h('button', {
         type: 'button', class: 'preset' + (applied(c) ? ' applied' : ''),
         disabled: P.busy || (P.backend?.backend === 'pcm_bridge' &&

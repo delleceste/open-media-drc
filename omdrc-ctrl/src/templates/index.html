@@ -2421,7 +2421,7 @@ function setDrcTransition(message = '') {
 
 function markAppliedDrcPreset(active, session = {}) {
     const appliedId = active?.running && active.rate
-        ? `drc_${Number(active.rate)}` : 'drc_off';
+        ? `drc_${Number(active.rate)}` : active?.route === 'unknown' ? null : 'drc_off';
     document.querySelectorAll('.btn-drc-preset').forEach(button => {
         const applied = button.id === 'btn-drc_cdin'
             ? session.source === 'cdin'
@@ -2461,7 +2461,10 @@ function renderDrcFeedback(data) {
     else if (active.running && verification.status === 'mismatch') panel.classList.add('mismatch');
     else panel.classList.add('warning');
 
-    if (active.running) {
+    if (active.route_message) {
+        activeLine.textContent = active.route_message;
+        activeLine.title = '';
+    } else if (active.running) {
         const selector = String(active.design || 'default').replace(/^@/, '');
         const rate = active.rate ? String(Number(active.rate)) : '?';
         activeLine.textContent = `Active: ${rate}@${selector}`;
@@ -2820,7 +2823,7 @@ async function loadDesigns() {
     if (!sel || designBusy || geoBusy || drcSessionBusy) return;
     try {
         const d = await (await fetch('/drc/design')).json();
-        if (!d.ok || !d.design) return;
+        if (!d.ok || !d.design) throw new Error('DRC status unavailable');
         designCurrent = d.design;
         const list = d.available || [];
         sel.replaceChildren();
@@ -2870,7 +2873,9 @@ async function loadDesigns() {
             distanceLine.hidden = parts.length === 0;
         }
         renderDrcFeedback(d);
-    } catch { /* offline */ }
+    } catch {
+        renderDrcFeedback({active: {route: 'unknown', route_message: 'DRC status unavailable'}});
+    }
 }
 
 async function switchDesign(target) {

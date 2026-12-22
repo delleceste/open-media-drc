@@ -148,10 +148,7 @@ class LogGrammarTest(unittest.TestCase):
         self.assertEqual(fields["lead_target_ms"], 200)
 
     def test_the_card_can_tell_a_corrected_disc_from_an_uncorrected_one(self):
-        """"playing" reads the same either way, and which of the two you are
-        hearing is decided by whether BruteFIR happened to be up when the
-        bridge started — the one difference a listener can hear and cannot
-        see.  It has to survive the round trip into the panel's own parser."""
+        """Both output choices survive the log parser before live checks."""
         class FakeDevice:
             spec = "hw:Loopback,0,0"
             card = 1
@@ -353,17 +350,26 @@ class DeviceResolutionTest(unittest.TestCase):
             self.assertEqual(str(CDIN.Device("hw:1,0", "p").proc),
                              "/proc/asound/card1/pcm0p/sub0")
 
-    def test_output_follows_the_chain(self):
-        """The loopback while BruteFIR is up, the DAC straight when it is not —
-        the same preference cdin/src/outsel.h applies, for the same reason:
-        writing into a loopback nothing reads is silence."""
-        log = lambda *args: None
-        with mock.patch.object(CDIN, "brutefir_running", return_value=True):
-            device, _ = CDIN.pick_output("hw:Loopback,0,0", "hw:0,0", log)
-            self.assertEqual(device, "hw:Loopback,0,0")
-        with mock.patch.object(CDIN, "brutefir_running", return_value=False):
-            device, _ = CDIN.pick_output("hw:Loopback,0,0", "hw:0,0", log)
-            self.assertEqual(device, "hw:0,0")
+    def test_only_explicit_off_permits_direct_dac(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                CDIN, "brutefir_running") as running:
+            power = Path(tmp) / "last_power"
+            def pick():
+                return CDIN.pick_output("hw:Loopback,0,0", "hw:0,0", mock.Mock())[0]
+            with mock.patch.dict(os.environ, OMDRC_CDIN_POWER_FILE=str(power)):
+                running.return_value = False
+                for state in (None, "", "on", "invalid"):
+                    if state is not None:
+                        power.write_text(state)
+                    with self.assertRaisesRegex(ValueError, "refusing direct"):
+                        pick()
+                power.write_text("off\n")
+                self.assertEqual(pick(), "hw:0,0")
+                running.return_value = True
+                with self.assertRaises(ValueError):
+                    pick()
+                power.write_text("on")
+                self.assertEqual(pick(), "hw:Loopback,0,0")
 
     def test_brutefir_is_found_by_command_line_not_by_comm(self):
         """BruteFIR renames its main thread to "input" as soon as it starts
@@ -662,8 +668,8 @@ class ExclusiveSourceTest(unittest.TestCase):
         """Both `off/stop` and the rebuild path must free the substream first."""
         self.assertEqual(self.text.count("release_cdin_or_restore_mpd\n"), 2,
                          "a teardown path no longer releases the loopback")
-        self.assertIn('mpc_select_audible "OKTO-DAC"', self.text)
-        self.assertIn("MPD direct output restored to OKTO-DAC; requested audio change was not applied",
+        self.assertIn('mpc_select_audible "$DIRECT_OUTPUT"', self.text)
+        self.assertIn("MPD direct output restored to $DIRECT_OUTPUT; requested audio change was not applied",
                       self.text)
 
     def test_freebsd_bridge_release_uses_process_lifecycle(self):
@@ -712,7 +718,7 @@ class ExclusiveSourceTest(unittest.TestCase):
         # MPD must NOT be given the DAC first: it is single-open, and doing so
         # is the EBUSY that would read as the bridge failing to start.
         self.assertTrue(re.search(
-            r'if \$keep_cdin; then.{0,400}?elif mpc_select_audible "OKTO-DAC"',
+            r'if \$keep_cdin; then.{0,400}?elif mpc_select_audible "\$DIRECT_OUTPUT"',
             block, re.S),
             "the direct-DAC output must be skipped when the CD input keeps it")
         # And the bridge has to be told to start again after being stopped.
@@ -729,7 +735,7 @@ class ExclusiveSourceTest(unittest.TestCase):
                                 1)[1].split("\n  fi\n", 1)[0]
         self.assertTrue(re.search(
             r'if \$IS_LINUX && is_capture_source "\$desired_source"; then'
-            r'.{0,900}?exit 0.{0,80}?fi\s+mpc_select_audible "OKTO-DAC"',
+            r'.{0,900}?exit 0\s+fi.*?mpc_select_audible "\$DIRECT_OUTPUT"',
             block, re.S),
             "the capture guard must come before the direct-DAC handover")
         # Started only when absent: restarting a healthy bridge every tick

@@ -112,16 +112,21 @@ There is one seat, so:
   not play".
 * The unit is therefore **not** enabled at boot. `drc.sh restore` /
   `reconcile` bring back whichever source was saved.
-* `drc.sh off` / `stop` return the box to MPD direct and leave the bridge down.
-  FreeBSD moves its bridge to the DAC instead — it cannot here, because the off
-  path hands that same DAC to MPD's direct output and the DAC is single-open.
-  Re-select the input with `drc.sh cdin` / `drc.sh linein`.
+* With CD selected, `drc.sh off` keeps MPD released and restarts the
+  bridge directly on the DAC. The transient `stop` action stops the bridge.
 
-The one thing that does carry over: when the DRC chain is down, the bridge
-writes straight to the DAC instead of the loopback, exactly as
-`cdin/src/outsel.h` describes. The output is settled once at startup — alsaloop
-negotiates a format against it and cannot re-take the decision while it runs —
-so the service is restarted whenever the chain moves.
+The supervisor reads `last_power` from the path supplied in
+`OMDRC_CDIN_POWER_FILE` by `drc.sh`. Only an explicit `off` permits direct
+playback. If BruteFIR is unavailable while correction is requested, playback
+stays silent and the user service retries. Missing or unreadable power state
+also requires the corrected path.
+
+The panel checks the running ALSA substreams in `/proc/asound`. It reports
+correction only when alsaloop writes the loopback and BruteFIR with the
+identified configuration reads the loopback and owns DAC playback. If
+alsaloop owns the DAC, the panel reports bypass. Missing or inconsistent
+ownership leaves the route unverified. These checks establish routing.
+Filter provenance is checked separately.
 
 ## Selecting the capture interface
 
