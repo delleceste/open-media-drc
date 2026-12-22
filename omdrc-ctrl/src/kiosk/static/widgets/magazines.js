@@ -171,7 +171,8 @@ M.openPdf = (month, slug, page = 0) => K.openExternal(abs('/qobuz/magazines/pdf?
     + (page ? `#page=${page}` : ''));
 
 // ── the view ─────────────────────────────────────────────────────────────────
-M.mount = el => {
+M.mount = (el, scroller) => {
+    M.scroller = scroller;
     M.el = el;
     M.file = h('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, hidden: true,
         onchange: () => { const files = [...M.file.files]; M.file.value = ''; if (files.length) M.upload(files); } });
@@ -199,10 +200,13 @@ M.refresh = async () => {
     }
     if (!d.ok) { K.clear(M.info).append(h('div', { class: 'errbox' }, d.error || 'Could not read the magazines')); return; }
     const wasRunning = M.d && M.d.job && M.d.job.running;
+    // Sample after the request so scrolling during a slow refresh wins.
+    const top = M.d?.month === d.month ? M.scroller.scrollTop : null;
     M.d = d;
     M.paintHead(); M.paintJob();
     const sig = JSON.stringify([d.month, d.entries, d.issues, d.refreshing, d.notice]);
     if (sig !== M.sig || !M.list.firstChild) { M.sig = sig; M.paintList(); }
+    if (top !== null && M.scroller.scrollTop !== top) M.scroller.scrollTop = top;
     if (d.job.running || d.refreshing) M.timer = setTimeout(M.refresh, d.job.running ? 2500 : 4000);
     else if (wasRunning && d.job.error) K.toast(d.job.error, 'error');
     if (wasRunning && !d.job.running) M.loadBadges();      // a new issue's albums: badged everywhere

@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../omdrc-ctrl/src/kiosk/static/kiosk.css">
+<div id="page" style="width:390px;height:340px;overflow:auto"></div><div id="overlay-root"></div><pre id="result">RUNNING</pre>
+<script src="../omdrc-ctrl/src/kiosk/static/core.js"></script>
+<script src="../omdrc-ctrl/src/kiosk/static/widgets/icons.js"></script>
+<script src="../omdrc-ctrl/src/kiosk/static/widgets/magazines.js"></script>
+<script src="../omdrc-ctrl/src/kiosk/static/pages/qobuz.js"></script>
+<script>
+(async () => {
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    const tick = () => new Promise(r => setTimeout(r));
+    try {
+        localStorage.clear();
+        K.state.features.qobuz_search = true;
+        K.library = { mount() {}, show() {}, hide() {}, visible: false };
+        K.review = { mount() {}, show() {}, hide() {} };
+        const M = K.magazines;
+        M.loadBadges = () => {};
+        const data = { ok: true, month: '2026-12', months: [], job: {}, issues: [],
+            entries: [{ mag: { magazines: ['Test'], agreement: 1 } }] };
+        K.api = async url => url.startsWith('/qobuz/magazines') ? data : { ok: false };
+        K.qobuzList = () => Object.assign(document.createElement('div'), { style: 'height:3000px' });
+        const P = K.pages.find(p => p.id === 'qobuz');
+        for (const name of ['buildPlayer', 'recent', 'loadGenres', 'loadWords']) P[name] = () => {};
+        P.mount(document.getElementById('page'));
+        P.poll = P.playerPoll = { start() {}, stop() {} };
+        P.show();
+        P.setView('magazines', true);
+        await tick();
+        P.el.scrollTop = 850;
+        check(P.el.scrollTop === 850, 'long list');
+        P.setView('recent', true);
+        P.setView('magazines', true);
+        await tick();
+        check(P.el.scrollTop === 850, 'view return');
+        P.hide();
+        P.el.scrollTop = 0;
+        P.show();
+        await tick();
+        check(P.el.scrollTop === 850, 'page return');
+        M.sig = null;
+        const refresh = M.refresh();
+        P.el.scrollTop = 1200;
+        await refresh;
+        check(P.el.scrollTop === 1200, 'scroll during refresh');
+        document.querySelector('#result').textContent = 'PASS';
+    } catch (e) { document.querySelector('#result').textContent = 'FAIL ' + e.stack; }
+})();
+</script>

@@ -207,7 +207,7 @@ P.mount = el => {
     P.reviewBox = h('div', { class: 'qz-review', hidden: true });
     K.review.mount(P.reviewBox);
     P.magazinesBox = h('div', { class: 'qz-magazines', hidden: true });
-    K.magazines.mount(P.magazinesBox);
+    K.magazines.mount(P.magazinesBox, P.el);
     K.library.onFindEnd = () => {                  // a found album's folder opened
         setPref(P.textKey('library'), '');
         if (P.scopeShown === 'library') P.input.value = '';
@@ -344,6 +344,7 @@ P.show = () => {
     else if (P.view() === 'magazines') K.magazines.show();
     else if (P.view() === 'label' && !P.labelRows) P.labelList();
     if (!P.fromNowShown) P.undock();
+    if (P.view() === 'magazines') P.restoreMagazineScroll();
     if (P.fullWanted && !P.fromNowShown) P.openFull({ instant: true });
     if (P.fullEl) P.fullEl.style.transform = '';
     P.poll.start();
@@ -351,6 +352,7 @@ P.show = () => {
     P.clock = setInterval(P.paintTime, 500);
 };
 P.hide = () => {
+    P.saveMagazineScroll();
     P.visible = false;
     // the player open here stays open for the next visit (P.prepareEnter, P.show)
     const full = !!P.fullEl;
@@ -389,7 +391,15 @@ P.forget = () => {
 
 // ── which list: played recently, or the results ──────────────────────────────
 P.view = () => ['results', 'recent', 'discover', 'awarded', 'library', 'review', 'magazines', 'label'].includes(pref('view', 'recent')) ? pref('view', 'recent') : 'recent';
+// All views share the page scroller. Hiding a long list can clamp it immediately.
+P.saveMagazineScroll = () => {
+    if (P.visible && P.view() === 'magazines') P.magazineTop = P.el.scrollTop;
+};
+P.restoreMagazineScroll = () => {
+    P.el.scrollTo({ top: P.magazineTop ?? 0, behavior: 'instant' });
+};
 P.setView = (v, scroll = false) => {
+    P.saveMagazineScroll();
     P.closeGenreMenu(); P.closeTileMenu();
     if (scroll && document.activeElement === P.input) P.input.blur();
     const wasLibrary = P.view() === 'library';
@@ -404,8 +414,9 @@ P.setView = (v, scroll = false) => {
     else if (v === 'awarded') P.awardedList();
     else if (v === 'discover') P.discover(0, { keep: true });
     else if (v === 'label') P.labelList();
-    if (scroll && P.visible && !P.viewRow.hidden) requestAnimationFrame(() => {
-        if (P.viewRow.hidden) return;
+    if (v === 'magazines' && P.visible) P.restoreMagazineScroll();
+    else if (scroll && P.visible && !P.viewRow.hidden) requestAnimationFrame(() => {
+        if (!P.visible || P.view() !== v || P.viewRow.hidden) return;
         P.el.scrollTo({ top: P.el.scrollTop + P.viewRow.getBoundingClientRect().top
             - P.el.getBoundingClientRect().top, behavior: 'smooth' });
     });
