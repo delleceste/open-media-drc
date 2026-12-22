@@ -14,6 +14,38 @@ spec.loader.exec_module(tui)
 
 
 class TuiTest(unittest.TestCase):
+    def test_magazine_months_and_album_reviews(self):
+        app = tui.App('http://localhost:9090')
+        app.page = 'Library'
+        mag = {'shared': True, 'artistic': 'Consensus', 'reviews': [
+            {'magazine': 'Gramophone', 'box': 'arki', 'sound': 'Clear', 'sound_score': 9}]}
+        data = {'months': [{'key': '2026-12'}, {'key': '2026-11'}], 'issues': [],
+                'month': '2026-12', 'entries': [{'id': '123', 'mag': mag}]}
+        with patch.object(app, 'submit', side_effect=lambda key, work, accept: accept(work())), \
+             patch.object(app.api, 'request', side_effect=[data, dict(data, month='2026-11'),
+                                                          {'album': {'id': '123'}}]) as request:
+            app.library_key(ord('7'), None)
+            app.library_key(ord('['), None)
+            request.assert_called_with('/qobuz/magazines', {'month': '2026-11'}, timeout=12)
+            app.open_result(app.rows[0])
+            lines = tui.magazine_lines(app.album['mag'], 80)
+            self.assertIn('Performance · Consensus', lines)
+            self.assertIn('Gramophone · arki:', lines)
+            self.assertIn('Sound 9/10 · Clear', lines)
+
+    def test_unmatched_magazine_pick_opens_without_qobuz(self):
+        app = tui.App('http://localhost:9090')
+        app.page, app.tab = 'Library', 6
+        app.library_sidebar_focus, app.library_right_index = False, 1
+        app.rows = [{'id': '', 'mag': {'reviews': [{'magazine': 'BBC'}]}}]
+        with patch.object(app, 'submit') as submit:
+            app.library_key(10, None)
+            self.assertEqual(app.page, 'Album')
+            app.action(10, None)
+            self.assertEqual(app.page, 'Library')
+            submit.assert_not_called()
+
+
     def test_discover_genres_can_select_multiple_and_cancel(self):
         app = tui.App('http://localhost:9090')
         app.tab = 1

@@ -36,7 +36,7 @@ DEFAULTS = {"server": "http://localhost:9090", "levels": True, "dr": True,
             "discover_genre": "",
             "library_delay": 1.0}
 SEARCH_DEBOUNCE_SECONDS = 2.0
-TABS = ("Search", "Discover", "Favourites", "Chronology", "Awarded", "Review later")
+TABS = ("Search", "Discover", "Favourites", "Chronology", "Awarded", "Review later", "Magazines")
 NOW_ACTIONS = (("Play / pause", " "), ("Previous track", "["),
                ("Next track", "]"), ("Stop", "s"), ("Seek", "g"),
                ("Album details", "i"), ("Favourite", "h"),
@@ -61,6 +61,25 @@ ROW_MARKS = tuple(map(chr, range(0x2000, 0x200B))) + ("\u00a0", "\u202f")
 ALBUM_ACTIONS = (("F5 Play", "green", "p"), ("F6 Add", "fmt_hires", "a"),
                  ("F7 Fav", "red", "h"), ("F8 Later", "yellow", "b"),
                  ("F9 Research", "fmt_48", "R"))
+
+
+def magazine_lines(mag, width):
+    lines = []
+    sections = [("Shared verdict", mag)] if mag.get("shared") else []
+    for review in mag.get("reviews", []):
+        parts = [review.get(k) for k in ("magazine", "issue", "reviewer", "award", "rating")]
+        if review.get("page"): parts.append(f"p. {review['page']}")
+        if review.get("box"): parts.append(review["box"])
+        sections.append((" · ".join(clean(v) for v in parts if v), review))
+    for title, review in sections:
+        lines.extend(textwrap.wrap(title + ":", width))
+        for field, label in (("artistic", "Performance"), ("sound", "Sound")):
+            score = review.get(field + "_score")
+            if score or review.get(field):
+                prefix = label + (f" {score}/10" if score else "")
+                lines.extend(textwrap.wrap(prefix + " · " + clean(review.get(field)), width))
+        lines.append("")
+    return lines
 
 
 def research_rows(body, width):
@@ -418,6 +437,9 @@ class App:
         self.pending = set()
         self.page = "Now"
         self.tab = 0
+        self.magazine_month = ""
+        self.magazine_months = []
+        self.magazine_summary = ""
         self.library_sidebar_focus = True
         self.library_sidebar_index = 0
         self.library_right_index = 0
@@ -603,11 +625,19 @@ class App:
             path, params = "/qobuz/played", {"q": query, "limit": 100}
         elif tab == "Awarded":
             path, params = "/qobuz/awarded", {"q": query}
+        elif tab == "Magazines":
+            path, params = "/qobuz/magazines", {"month": self.magazine_month}
         else:
             path = "/qobuz/review"
         def apply(data):
             if generation != self.list_generation or tab != TABS[self.tab]: return
-            if tab == "Favourites" and not self.folder:
+            if tab == "Magazines":
+                rows = data["entries"]
+                self.magazine_month = data["month"]
+                self.magazine_months = [m["key"] for m in data["months"]]
+                self.magazine_summary = (f"{data.get('label') or 'No issues'} · {len(data['issues'])} issues"
+                                         f" · {len(rows)} picks · {data.get('agreed', 0)} in common")
+            elif tab == "Favourites" and not self.folder:
                 rows = [{"kind": "folder", **f} for f in data.get("folders", [])]
                 rows += data.get("albums", [])
             else:
@@ -1248,9 +1278,8 @@ class App:
                          "accent" if index == self.tab else "soft",
                          curses.A_REVERSE | curses.A_BOLD if focused else 0)
             self.clickable(2 + index, 1, divider - 2, lambda *_, index=index: self.select_library_tab(index, immediate=True))
-        self.colored(screen, 8, 1, "─" * (divider - 2), "muted")
         self.colored(screen, 9, 1, "p Play  a Add  h Fav", "soft")
-        self.colored(screen, 10, 1, "b Later  m More", "soft")
+        self.colored(screen, 10, 1, "b Later  → Reviews" if self.tab == 6 else "b Later  m More", "soft")
         self.colored(screen, 11, 1, "r Reload" + ("  x Edit" if self.tab == 5 else ""), "soft")
         self.colored(screen, 2, result_x, TABS[self.tab], "accent", curses.A_BOLD)
         if self.tab == 0 and self.search_editing and self.search_auto_due is not None:
@@ -1282,6 +1311,9 @@ class App:
             else:
                 first_control = (f"Search award, album or artist: {self.query}  ·  Enter edit"
                                  if self.query else "Search award, album or artist  ·  Enter edit")
+        elif self.tab == 6:
+            first_control = self.magazine_summary or "Magazines"
+            self.colored(screen, 4, result_x, compact("[ older   ] newer   Enter cycle", result_width), "muted")
         elif self.tab in (2, 3):
             first_control = f"Search: {self.query or 'all'}  ·  Enter edit"
         else:
@@ -1350,7 +1382,7 @@ class App:
         if not loading and not self.rows and self.tab == 0 and (self.query or self.filters["label"]):
             self.colored(screen, first_result, result_x,
                          compact("No matching albums" if not self.list_error else "Search unavailable", result_width), "muted")
-        cover_height = 4 if self.tab in (1, 4) else 3
+        cover_height = 4 if self.tab in (1, 4, 6) else 3
         cover_width = 12 if self.tab == 1 else 10
         boxed_results = result_width >= 4
         block_height = cover_height + 1
@@ -1410,6 +1442,14 @@ class App:
                 self.colored(screen, title_y + 1, dr_x, dr_text, dr_color, selected | dr_style)
             else:
                 self.colored(screen, title_y + 1, x, compact(detail_text, text_width), tier or "muted", selected)
+            if self.tab == 6:
+                mag = item["mag"]
+                badges = [] if item.get("id") else ["Unmatched"]
+                if mag.get("rating"):
+                    badges.append(f"{mag['rating_basis']} {mag['rating']}/10")
+                badges.extend(mag["magazines"])
+                badges.extend(mag.get("awards", []))
+                self.colored(screen, y + 3, x, compact(clean(" · ".join(badges)), text_width), "yellow", selected)
             if self.tab == 4:
                 awards = [clean(award.get("name") or award.get("publication")).strip()
                           for award in item.get("awards", []) if isinstance(award, dict)]
@@ -1627,9 +1667,11 @@ class App:
                          curses.A_BOLD | (curses.A_REVERSE if index == self.album_action_index else 0))
             self.clickable(5, col, len(text), lambda _x, _y, screen, index=index: self.click_album_action(index, screen))
             col += len(text) + 1
-        self.colored(screen, 6, 2, "←→ action (← from Play: back)  Enter select  ↑↓ scroll", "muted")
+        hint = "←→ action (← from Play: back)  Enter select  ↑↓ scroll"
+        if a.get("mag") and not a.get("id"): hint = "No Qobuz match  ·  ← back  ↑↓ scroll"
+        self.colored(screen, 6, 2, hint, "muted")
         width = max(20, screen_width - 6)
-        lines = []
+        lines = magazine_lines(a.get("mag", {}), width)
         for heading, value in (("Description", a.get("description")), ("Performers", a.get("performers")),
                                ("Recording", a.get("recording")), ("Awards", a.get("awards")),
                                ("Rating", a.get("rating")), ("Booklets", a.get("booklets"))):
@@ -1642,7 +1684,7 @@ class App:
                         else: text = str(entry)
                         lines += textwrap.wrap(clean(text), width) or [""]
                 else: lines += textwrap.wrap(clean(value), width) or [""]
-        lines.append("Tracks:")
+        if a.get("id") or not a.get("mag"): lines.append("Tracks:")
         for n, track in enumerate(a.get("track_list") or [], 1):
             title = track.get("title") or track.get("file", "")
             lines.append(f"{n}. {title}  {track.get('work', '')}")
@@ -1904,6 +1946,17 @@ class App:
         elif self.page == "DRC" and key == ord("r"): self.last_drc = 0
 
     def library_key(self, key, screen):
+        if self.tab == 6 and (key in (ord("["), ord("]")) or
+                              (key in (10, 13) and not self.library_sidebar_focus and self.library_right_index == 0)):
+            if self.magazine_month in self.magazine_months and len(self.magazine_months) > 1:
+                step = -1 if key == ord("]") else 1
+                index = self.magazine_months.index(self.magazine_month)
+                self.magazine_month = self.magazine_months[(index + step) % len(self.magazine_months)]
+                self.rows = []
+                self.row = self.scroll = 0
+                self.magazine_summary = self.magazine_month
+                self.fetch_list()
+            return
         if key == 9:
             if self.library_sidebar_focus:
                 self.library_sidebar_focus = False
@@ -1977,7 +2030,7 @@ class App:
             elif self.library_right_index == 1 and self.tab == 0 and self.sort_focus:
                 self.toggle_sort(); return
             elif self.library_right_index == 1 and self.tab in (0, 1): key = ord("f")
-        if key in (ord(str(i)) for i in range(1, 7)):
+        if key in (ord(str(i)) for i in range(1, len(TABS) + 1)):
             self.select_library_tab(key - ord("1"), immediate=True)
             return
         if key == ord("/") and self.tab in (0, 2, 3, 4):
@@ -2053,7 +2106,9 @@ class App:
         elif key == 27 and self.folder: self.folder = ""; self.fetch_list()
         elif self.rows and key in (10, 13, ord("p"), ord("a"), ord("h"), ord("b")):
             item = self.rows[self.row]
-            if item.get("kind") == "folder":
+            if self.tab == 6 and not item.get("id") and key in (10, 13):
+                self.open_result(item)
+            elif item.get("kind") == "folder":
                 if key in (10, 13): self.open_result(item)
             else: self.album_action(item, ord("p") if key in (10, 13) else key, screen)
 
@@ -2106,9 +2161,14 @@ class App:
         elif key == ord("M"): self.submit("measure-start", lambda: self.api.request("/dr/measure", body={}), lambda d: setattr(self, "measure", d.get("job")))
 
     def album_actions(self):
+        if self.album and self.album.get("mag") and not self.album.get("id"):
+            return (("F5 Back", "accent", chr(27)),)
         return ALBUM_ACTIONS[:2] if (self.album or {}).get("source") == "local" else ALBUM_ACTIONS
 
     def album_key(self, key, screen):
+        if self.album and self.album.get("mag") and not self.album.get("id"):
+            if key == 27: self.switch(self.album_source)
+            return
         if key == ord("R") and (self.album or {}).get("source") != "local": self.start_research()
         elif key in (ord("p"), ord("a"), ord("h"), ord("b")):
             self.album_action(self.album or {}, key, screen)
@@ -2119,19 +2179,20 @@ class App:
 
     def open_album(self, card, source="Library"):
         album_id = str(card.get("id") or "")
-        if not album_id:
+        if not album_id and not card.get("mag"):
             self.message = "Album details require a Qobuz album"; return
         local = card.get("source") == "local"
         self.album = {**card, "track_list": card.get("tracks") or []} if local else card
         self.album_source = source
         self.album_scroll = self.album_action_index = 0
         self.switch("Album")
-        if local:
+        if local or not album_id:
             return
 
         def accept(data):
             if self.album is card:
                 self.album = data["album"]
+                if card.get("mag"): self.album["mag"] = card["mag"]
         self.submit("album", lambda: self.api.request("/qobuz/album/" + urllib.parse.quote(album_id)), accept)
 
     def album_action(self, card, key, screen):
