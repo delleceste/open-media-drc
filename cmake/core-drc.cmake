@@ -65,6 +65,10 @@ install(CODE "
 # this checkout, so a private site repository can supply the personal sets while
 # the public one still ships `flat`.  The default search path is this checkout
 # alone, which is exactly the old behaviour.
+#
+# Everything here is in the install component `filters`, so
+# scripts/install-filters.sh can add a design to a running box without
+# reinstalling the engine, the panel or its commands.conf.
 set(_geos ${GEOMETRY} ${GEOMETRIES})
 list(REMOVE_DUPLICATES _geos)
 
@@ -146,7 +150,7 @@ foreach(_geo ${_geos})
         file(GLOB _flat_confs "${_src}/configs/flat/brutefir-*.conf")
         set(_geo_config_files ${_flat_confs})
         set(_geo_manifests "")
-        install(FILES ${_flat_confs} DESTINATION ${_etc}/configs/flat)
+        install(FILES ${_flat_confs} DESTINATION ${_etc}/configs/flat COMPONENT filters)
     else()
         # Render each brutefir-*.conf.in so its coeff filenames point at the
         # installed filters ($SITE_DIR/filters/<geo>/<rate>/*.raw): @REPO_DIR@ ->
@@ -203,7 +207,7 @@ foreach(_geo ${_geos})
             string(REPLACE "@REPO_DIR@" "${_site}" _c "${_c}")
             file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/configs/${_geo}/${_name}" "${_c}")
             install(FILES "${CMAKE_CURRENT_BINARY_DIR}/configs/${_geo}/${_name}"
-                    DESTINATION ${_etc}/configs/${_geo})
+                    DESTINATION ${_etc}/configs/${_geo} COMPONENT filters)
         endforeach()
 
         # Impulse-response filters (skip the rew/ source measurements).
@@ -212,7 +216,7 @@ foreach(_geo ${_geos})
         # install, and one incomplete set must not block the others.
         if(IS_DIRECTORY "${_src}/filters/${_geo}")
             install(DIRECTORY "${_src}/filters/${_geo}/"
-                    DESTINATION ${_etc}/filters/${_geo}
+                    DESTINATION ${_etc}/filters/${_geo} COMPONENT filters
                     FILES_MATCHING
                     PATTERN "rew" EXCLUDE
                     PATTERN "source" EXCLUDE
@@ -223,14 +227,14 @@ foreach(_geo ${_geos})
             # sources and the source-repository recipe stay out of packages.
             if(IS_DIRECTORY "${_src}/filters/${_geo}/provenance")
                 install(DIRECTORY "${_src}/filters/${_geo}/provenance/"
-                        DESTINATION ${_etc}/filters/${_geo}/provenance
+                        DESTINATION ${_etc}/filters/${_geo}/provenance COMPONENT filters
                         FILES_MATCHING
                         PATTERN "*.json"
                         PATTERN "*.source.json" EXCLUDE)
             endif()
             if(IS_DIRECTORY "${_src}/filters/${_geo}/analysis")
                 install(DIRECTORY "${_src}/filters/${_geo}/analysis/"
-                        DESTINATION ${_etc}/filters/${_geo}/analysis
+                        DESTINATION ${_etc}/filters/${_geo}/analysis COMPONENT filters
                         FILES_MATCHING PATTERN "*.json")
             endif()
         else()

@@ -11,6 +11,7 @@ main [README](../README.md) or in `doc/`; this file is the quick index.
 | `headroom_calc.py` | Computes the minimum `attenuation:` value for each brutefir `.conf` from the filters' worst-case gain — steady-state FFT peak, impulse step response, AND real convolution against the fabricated stress master below, since magnitude-only tests miss excess-phase overshoot on real program material (+ safety margin, default 1 dB) — so playback never clips while dynamics are maximised. Run it after every filter (re)generation. | Linux + FreeBSD (python3) |
 | `gen-stress-master-wav.py` | Generates the fabricated, clean-room "brickwall master" WAV (`stress-master-48000-mono.wav`, committed) that `headroom_calc.py` convolves through each filter — a real, full-scale, low-crest program signal is the only thing that bounds excess-phase overshoot; see its docstring for the 2026-09-15 incident that made this necessary. | Linux + FreeBSD (python3) |
 | `new_filter_design.py` | The one deployment command: takes the directory REW exported a session into, resolves every role from the file names, verifies each filter TXT against its impulse WAV, hashes the `.mdat` and requires the project commit, reports everything, asks, then publishes and commits the result in the room repository. It never starts REW. | Linux + FreeBSD (python3, NumPy, SoX, Git) |
+| `install-filters.sh` | Run on the playback box: pulls the room repository, verifies its bundles, installs only the BruteFIR configs and filters, and optionally selects a design: `scripts/install-filters.sh @fdw6-light`. No rebuild, no service restart; `--help` for the options. Claude Code: `/install-filters`. | Linux + FreeBSD |
 | `remove_filter_design.py` | Removes one deployed design completely — manifest, analysis, source copies, every rate's coefficient pair and every BruteFIR config template — in an order that never leaves a manifest naming a deleted file, then records the removal in the room repository. Refuses the reserved `default` set. | Linux + FreeBSD (python3, Git) |
 | `deploy_filter.py` | Builder library behind the command: regenerates all requested rates in staging, validates TXT↔WAV response, config mapping and headroom, then publishes source copies, graph data and a hash-bound manifest, and commits the room repository. Not called directly. | Linux + FreeBSD (python3, NumPy, SoX, Git) |
 | `verify_filter_bundle.py` | Read-only verification of bundle ID, source copies, graph dependencies, configs, exact runtime RAW hashes and headroom. A successful direct run repeats the install/select/UI handoff; use `--no-next` for CMake, CI or scripts. | Linux + FreeBSD (python3, NumPy) |
@@ -24,6 +25,16 @@ main [README](../README.md) or in `doc/`; this file is the quick index.
 | `bitperfect-lib.py` | Shared engine for the tap scripts and the panel (WAV→S32 wire-container promotion, usbmon reader, usbdump decoder, alignment/verdict/report, plus `window`/`scan` which read the two compared streams back for the browser's byte view). Mostly not called directly. | Linux + FreeBSD |
 | `bitperfect_runner.py` | Runs a tap through a chosen playback path — `aplay` (delegates to the tap script above, unchanged), `mpd`, `mpd-http`, `upnp` (drives upmpdcli over OpenHome) or `live` (taps a real Qobuz stream and compares against the buffer the renderer itself wrote). Backs the panel's `/bitperfect` page; emits `@@PHASE`/`@@STAT`/`@@RESULT` progress lines. | Linux + FreeBSD (tap needs root) |
 | `bitperfect_material.py` | Turns any track into a run's inputs: decodes WAV/FLAC (or anything `ffmpeg` reads) into the reference stream, checks the alignment anchor is unambiguous, and — for the `live` source — finds what the renderer is streaming (`mpc current`, then open file descriptors, then the known `/tmp` buffers, newest-during-the-tap only). | Linux + FreeBSD (python3) |
+
+## Installing a published design on the playback box
+
+```sh
+scripts/install-filters.sh @fdw6-light   # pull, verify, install, select
+scripts/install-filters.sh               # the same without selecting anything
+```
+
+Paths and geometries come from `host.cmake`. Selecting a design while DRC is
+playing briefly interrupts the sound.
 
 ## Command-line alternative
 
