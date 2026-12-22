@@ -44,6 +44,35 @@
         P.el.scrollTop = 1200;
         await refresh;
         check(P.el.scrollTop === 1200, 'scroll during refresh');
+        K.qobuzList = cards => K.h('div', {}, cards.map(c => Object.assign(
+            K.h('div', { class: 'qz-row', style: 'height:180px' }, c.title), { __card: c })));
+        data.entries = Array.from({ length: 14 }, (_, i) => ({
+            id: 'album' + i, title: 'Album ' + i, tracks: 10,
+            mag: { key: 'pick' + i, magazines: [i === 8 ? 'Other' : 'Test'], agreement: 1 }
+        }));
+        Object.assign(data.entries[8], { id: 'preview', partial: true, tracks: 1 });
+        data.entries[9].id = '';
+        await M.refresh();
+        check(!M.alerts.children.length, 'no first visit alerts');
+        M.hide();
+        Object.assign(data.entries[8], { id: 'album8', partial: false, tracks: 10 });
+        data.entries[9].id = 'album9';
+        M.show();
+        await tick();
+        check(M.alerts.children.length === 2, 'stack on return');
+        P.el.scrollTop = 0;
+        check(M.alerts.getBoundingClientRect().bottom <= P.el.getBoundingClientRect().bottom, 'sticky stack');
+        M.alerts.lastChild.lastChild.click();
+        check(!P.el.scrollTop && M.alerts.children.length === 1, 'dismiss only');
+        K.setPref('magazines.only', 'Test');
+        M.paintList();
+        M.alerts.firstChild.firstChild.click();
+        const target = M.list.querySelectorAll('.qz-row')[8];
+        check(target.__card.id === 'album8' && target.getBoundingClientRect().top >= P.el.getBoundingClientRect().top
+            && target.getBoundingClientRect().bottom <= P.el.getBoundingClientRect().bottom, 'reveal filtered album');
+        M.sig = null;
+        await M.refresh();
+        check(!M.alerts.children.length, 'acknowledged albums stay dismissed');
         document.querySelector('#result').textContent = 'PASS';
     } catch (e) { document.querySelector('#result').textContent = 'FAIL ' + e.stack; }
 })();

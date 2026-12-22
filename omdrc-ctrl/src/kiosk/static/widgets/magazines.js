@@ -180,7 +180,8 @@ M.mount = (el, scroller) => {
     M.job = h('div', { class: 'mag-job', hidden: true });
     M.info = h('div', { class: 'mag-info' });
     M.list = h('div', { class: 'mag-list' });
-    el.append(M.file, M.head, M.job, M.info, M.list);
+    M.alerts = h('div', { class: 'mag-alerts', 'aria-live': 'polite' });
+    el.append(M.file, M.head, M.job, M.info, M.list, M.alerts);
     M.loadBadges();
 };
 M.show = () => { M.visible = true; M.refresh(); };
@@ -193,7 +194,7 @@ M.refresh = async () => {
     if (seq !== M.seq || !M.visible) return;
     if (d.unavailable) {           // the library's disk is gone: say where it was, not "no issues"
         M.d = null; M.sig = null;
-        K.clear(M.head); K.clear(M.list); M.job.hidden = true;
+        K.clear(M.head); K.clear(M.list); K.clear(M.alerts); M.job.hidden = true;
         K.clear(M.info).append(h('div', { class: 'errbox' }, d.error));
         M.timer = setTimeout(M.refresh, 15000);                 // back by itself once it is mounted again
         return;
@@ -208,7 +209,10 @@ M.refresh = async () => {
     if (sig !== M.sig || !M.list.firstChild) { M.sig = sig; M.paintList(); }
     if (top !== null && M.scroller.scrollTop !== top) M.scroller.scrollTop = top;
     if (d.job.running || d.refreshing) M.timer = setTimeout(M.refresh, d.job.running ? 2500 : 4000);
-    else if (wasRunning && d.job.error) K.toast(d.job.error, 'error');
+    else {
+        if (wasRunning && d.job.error) K.toast(d.job.error, 'error');
+        if (M.waiting) M.timer = setTimeout(M.refresh, 3600000); // server checks daily, even on a long-open page
+    }
     if (wasRunning && !d.job.running) M.loadBadges();      // a new issue's albums: badged everywhere
 };
 
@@ -261,9 +265,55 @@ M.paintJob = () => {
                     `Read ${plural(waiting.length, 'issue')}`) : null)].filter(Boolean));
 };
 
+// Track recommendations across visits. A preview and the full album can have different Qobuz IDs.
+M.paintAlerts = ({ month, entries }) => {
+    K.clear(M.alerts);
+    M.waiting = false;
+    if (!month) return;
+    const prefKey = 'availability.' + month;
+    const previous = pref(prefKey, {});
+    const state = {};
+    for (const c of entries) {
+        const key = c.mag.key;
+        if (!key) continue;
+        if (!c.id || c.partial || c.tracks === 1) {
+            state[key] = 'waiting';
+            M.waiting = true;
+            continue;
+        }
+        if (!previous[key]) continue;
+        state[key] = 'ready';
+        const label = [c.title, c.artist].filter(Boolean).join(' — ');
+        const dismiss = () => {
+            delete state[key];
+            setPref(prefKey, state);
+            band.remove();
+        };
+        const reveal = () => {
+            dismiss();
+            const find = () => [...M.list.querySelectorAll('.qz-row, .qz-tile')]
+                .find(el => el.__card?.mag?.key === key);
+            let item = find();
+            if (!item) { // the active magazine filter hides this recommendation
+                setPref('only', '');
+                M.paintList();
+                item = find();
+            }
+            item?.scrollIntoView({ block: 'center' });
+        };
+        const band = h('div', { class: 'mag-alert' },
+            h('button', { type: 'button', onclick: reveal, title: label },
+                h('strong', {}, 'Full album available'), h('span', {}, label)),
+            h('button', { type: 'button', onclick: dismiss, 'aria-label': 'Dismiss ' + label }, '×'));
+        M.alerts.append(band);
+    }
+    setPref(prefKey, state);
+};
+
 M.paintList = () => {
     const d = M.d;
     K.clear(M.info); K.clear(M.list);
+    M.paintAlerts(d);
     if (d.notice) M.info.append(h('div', { class: 'errbox warn' }, d.notice));
     if (!d.month) {
         M.info.append(h('p', { class: 'muted' }, 'Upload issues of music magazines (Gramophone, Diapason, BBC Music Magazine, …) as PDF. '
